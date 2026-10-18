@@ -1,0 +1,4 @@
+2026-10-18 04:24:06,867 | INFO    | rag.chunk-recursive-split | log file: /srv/rag_data/outputs/logs/run-chunk-recursive-split-20261018-042406.log
+2026-10-18 04:24:06,871 | INFO    | rag.chunk-recursive-split | README.md                                chars=    866 chunks=   3
+2026-10-18 04:24:06,874 | INFO    | rag.chunk-recursive-split | sample_fault_primer.txt                  chars=   4490 chunks=  18
+2026-10-18 04:24:06,875 | INFO    | rag.chunk-recursive-split | chunking complete: method=recursive-split docs=2 chunks=21 -> /srv/rag_data/outputs/chunks-recursive-split.jsonl
