@@ -101,6 +101,8 @@ in `backend/app/rag/` and runs inside the same image as the API; see
 [`backend/app/rag/README.md`](backend/app/rag/README.md) for the design,
 chunking strategies, logs and the end-to-end example.
 
+**Demo video:**https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
 ## Swapping in the real model
 
 `backend/app/model.py` exposes one function, `classify(window) -> Prediction`.
