@@ -49,8 +49,9 @@ Or both with Docker:
 
 ```bash
 cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
+# optional, for the assistant: put a Vertex AI service-account key at secrets/llm-service-account.json
 docker compose up --build   # UI on :5173, API on :8000, ChromaDB on :8001
-docker compose run --rm rag-index   # one-off: build the knowledge base (needs Vertex AI creds)
+docker compose run --build --rm rag-index   # one-off: build the knowledge base (needs Vertex AI creds)
 ```
 
 The assistant panel in the UI hides itself until the knowledge base is built,
