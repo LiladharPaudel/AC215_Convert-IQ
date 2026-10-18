@@ -19,7 +19,7 @@ def generate(prompt: str) -> str:
     resp = client().models.generate_content(
         model=GENERATIVE_MODEL,
         contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.2, max_output_tokens=1024),
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.2, max_output_tokens=2048, thinking_config=types.ThinkingConfig(thinking_budget=256)),
     )
     return resp.text or ""
 

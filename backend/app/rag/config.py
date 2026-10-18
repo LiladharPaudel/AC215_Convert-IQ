@@ -38,5 +38,5 @@ Rules:
 - If the passages do not cover something, say so; do not invent sources.
 - Structure: (1) what this fault is physically, (2) why the measured features
   support or weaken the verdict, (3) what to inspect first, in order.
-- Under 250 words unless asked for more. No preamble.
+- Under 250 words unless asked for more. No preamble. Plain text only: no markdown, no bold, no headers. Cite by file name only, without chunk numbers.
 """

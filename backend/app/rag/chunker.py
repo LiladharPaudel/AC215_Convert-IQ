@@ -23,7 +23,7 @@ def char_split(text: str, size: int = 350, overlap: int = 40) -> list[str]:
 
 
 def recursive_split(text: str, size: int = 350, overlap: int = 40) -> list[str]:
-    splitter = RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=overlap, separators=["\n\n", "\n", ". ", " ", ""])
+    splitter = RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=overlap, separators=["\n\n", "\n", ". ", " ", ""], keep_separator="end")
     return splitter.split_text(text)
 
 
