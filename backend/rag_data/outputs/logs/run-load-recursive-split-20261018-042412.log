@@ -1,0 +1,4 @@
+2026-10-18 04:24:12,156 | INFO    | rag.load-recursive-split | log file: /srv/rag_data/outputs/logs/run-load-recursive-split-20261018-042412.log
+2026-10-18 04:24:12,307 | INFO    | rag.load-recursive-split | loaded 21 records from /srv/rag_data/outputs/embeddings-recursive-split.jsonl
+2026-10-18 04:24:12,394 | INFO    | rag.load-recursive-split | upserted batch 1 (21 records)
+2026-10-18 04:24:12,405 | INFO    | rag.load-recursive-split | load complete: collection=converter-faults-recursive-split count=21
