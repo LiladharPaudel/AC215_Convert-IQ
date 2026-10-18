@@ -1,14 +1,24 @@
 [project]
 name = "converter-iq-backend"
-version = "0.1.0"
-description = "FastAPI backend for ConverterIQ mock-up"
+version = "0.3.0"
+description = "FastAPI backend for ConverterIQ"
 requires-python = ">=3.11"
 
 dependencies = [
     "fastapi",
-    "uvicorn",
-    "numpy"
+    "uvicorn[standard]",
+    "python-multipart",
+    "numpy",
+    "pydantic",
+    # RAG (milestone 2)
+    "google-genai>=1.20",
+    "chromadb>=1.0",
+    "langchain-text-splitters>=0.3",
+    "pypdf>=5.0",
 ]
+
+[dependency-groups]
+dev = ["pytest", "httpx"]
 
 [tool.uv]
 python-preference = "system"

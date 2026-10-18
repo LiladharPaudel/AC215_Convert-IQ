@@ -13,3 +13,9 @@ __pycache__/
 .pytest_cache/
 node_modules/
 dist/
+.env
+
+# rag
+secrets/*
+!secrets/.gitkeep
+backend/rag_data/outputs/*.jsonl
