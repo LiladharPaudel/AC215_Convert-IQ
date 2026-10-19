@@ -69,6 +69,7 @@ Make sure Docker Desktop is running, then start the full stack.
 To run the full system (frontend, backend, ChromaDB, and optional assistant) using Docker:
 
 ```bash
+cd AC215_Convert-IQ
 cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
 
 # optional (assistant only):
