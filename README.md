@@ -28,7 +28,8 @@ AC215_Convert-IQ/
 │   ├── Dockerfile, pyproject.toml, uv.lock
 ├── frontend/           React + Vite single-page app container (Dockerfile, package.json)
 ├── ml/                 data pipeline + 1D-CNN training container (see ml/README.md)
-│   ├── src/            preprocess.py, train.py
+│   ├── src/            preprocess.py (stage 1: ingestion + split)
+│   ├── modeling/       train_baselines.py, train_final_cnn.py, inference.py, results JSON (stage 2)
 │   ├── notebooks/      EDA and modelling notebooks (exploration record)
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml

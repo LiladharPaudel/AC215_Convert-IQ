@@ -65,7 +65,25 @@ services:
     volumes:
       - ./ml/data:/ml/data
       - ./ml/experiments:/ml/experiments
-    entrypoint: ["python", "-m", "src.train"]
+    entrypoint: ["python", "modeling/train_final_cnn.py"]
+    command: ["--data-dir", "data/processed"]
+
+
+  ml-baselines:
+    build: ./ml
+    profiles: ["ml"]
+    volumes:
+      - ./ml/data:/ml/data
+      - ./ml/modeling:/ml/modeling
+    entrypoint: ["python", "modeling/train_baselines.py"]
+    command: ["--data-dir", "data/processed", "--output", "modeling/baseline_results.json"]
+
+  ml-infer:
+    build: ./ml
+    profiles: ["ml"]
+    volumes:
+      - ./ml/data:/ml/data
+    entrypoint: ["python", "modeling/inference.py", "--model", "data/processed/final_cnn_k5_alpha040.keras", "--scale", "data/processed/channel_scale.npy"]
 
 volumes:
   chroma-data:
