@@ -1,5 +1,8 @@
 # ConverterIQ
 
+**Group:** Convert-IQ  ·  **Team:** Ching Chiu, Wenwen Yi, Liladhar Paudel  ·  **Course:** AC215 Fall 2026
+
+
 AI-powered fault diagnosis for grid-connected power converters.
 An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
@@ -10,10 +13,10 @@ interactive replay of the waveform.
 > deployment pipeline can be built and tested now.
 
 ```
-converter-iq-mlops/
-├── backend/            FastAPI service: parsing, features, stand-in model
+AC215_Convert-IQ/
+├── backend/            FastAPI service container: parsing, features, stand-in model, RAG
 │   ├── app/
-│   │   ├── main.py     routes: /health, /model, /predict, /predict/image
+│   │   ├── main.py     routes: /health, /model, /predict, /predict/image, /rag/*
 │   │   ├── parsing.py  JSON / CSV episode readers
 │   │   ├── features.py RMS, unbalance, distortion per cycle
 │   │   ├── model.py    rule-based classifier (swap for the CNN here)
@@ -21,10 +24,24 @@ converter-iq-mlops/
 │   │   └── rag/        RAG pipeline: chunk, embed, ChromaDB, Gemini (see rag/README.md)
 │   ├── rag_data/       knowledge-base corpus + pipeline outputs and logs
 │   ├── sample_data/    small episodes you can drag into the UI
-│   └── tests/
-├── frontend/           React + Vite single-page app
-└── docker-compose.yml
+│   ├── tests/
+│   ├── Dockerfile, pyproject.toml, uv.lock
+├── frontend/           React + Vite single-page app container (Dockerfile, package.json)
+├── ml/                 data pipeline + 1D-CNN training container (see ml/README.md)
+│   ├── src/            preprocess.py, train.py
+│   ├── notebooks/      EDA and modelling notebooks (exploration record)
+│   ├── experiments/    experiment records and scripted run outputs
+│   └── Dockerfile, pyproject.toml
+├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence
+├── mlops/              deployment work (Milestone 5)
+├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-train
+└── pyproject.toml      root uv environment for the notebooks only
 ```
+
+Mapping to the course template: `backend/`, `frontend/` and `ml/` are the
+per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
+`reports/` and the mock-up.
+
 
 ## Run it locally
 
@@ -105,6 +122,7 @@ chunking strategies, logs and the end-to-end example.
 
 ## Milestone 2 evidence
 
+- Application mock-up / wireframes: [`docs/MOCKUP.md`](docs/MOCKUP.md)
 - Running containers, local Docker (api, web, chromadb): [`docs/running-containers.png`](docs/running-containers.png), [`docs/evidence/docker-ps.txt`](docs/evidence/docker-ps.txt)
 - Sample input -> output: [`backend/sample_data/episode_phase_c_open.json`](backend/sample_data/episode_phase_c_open.json) -> [`docs/evidence/predict_phase_c_open.json`](docs/evidence/predict_phase_c_open.json) (verdict: Phase C disconnection, 0.87); healthy episode -> [`docs/evidence/predict_healthy.json`](docs/evidence/predict_healthy.json)
 - API container log: [`docs/evidence/api.log`](docs/evidence/api.log)

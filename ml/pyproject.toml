@@ -1,0 +1,16 @@
+[project]
+name = "converter-iq-ml"
+version = "0.1.0"
+description = "ConverterIQ data pipeline and 1D-CNN training for converter fault classification"
+requires-python = ">=3.11"
+
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "ijson",
+    "tensorflow-cpu>=2.16",
+]
+
+[tool.uv]
+python-preference = "system"

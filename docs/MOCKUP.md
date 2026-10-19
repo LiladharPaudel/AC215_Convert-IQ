@@ -1,100 +1,126 @@
-# ConverterIQ
+# ConverterIQ — application mock-up
 
-AI-powered fault diagnosis for grid-connected power converters.
-An engineer uploads a recorded episode of three-phase current (or, later, a
-photo of the scope) and gets back a diagnosis, a confidence score and an
-interactive replay of the waveform.
+Target user: a field or plant engineer who has a recorded three-phase current
+episode from a grid-connected converter and needs to know *whether* something is
+wrong, *what*, and *what to check first*. One screen for input, one for the
+answer, nothing to configure.
 
-> Milestone 2 mock-up. The backend serves a rule-based *stand-in* classifier
-> behind the same API contract the 1-D CNN will use, so the frontend and the
-> deployment pipeline can be built and tested now.
+The wireframes below describe the three screens of the app. The working
+skeleton that implements them lives in `frontend/` (React + Vite) and talks to
+`backend/` (FastAPI). A screen recording of the real app is at
+https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt.
+
+## User flow
 
 ```
-converter-iq-mlops/
-├── backend/            FastAPI service: parsing, features, stand-in model
-│   ├── app/
-│   │   ├── main.py     routes: /health, /model, /predict, /predict/image
-│   │   ├── parsing.py  JSON / CSV episode readers
-│   │   ├── features.py RMS, unbalance, distortion per cycle
-│   │   ├── model.py    rule-based classifier (swap for the CNN here)
-│   │   └── schemas.py  request / response models
-│   ├── sample_data/    small episodes you can drag into the UI
-│   └── tests/
-├── frontend/           React + Vite single-page app
-└── docker-compose.yml
+ Upload episode  ──►  Diagnosis + replay  ──►  Ask the assistant  ──►  Download report
+ (.json / .csv)       verdict, confidence,      grounded explanation,     (planned, M4)
+  or sample            per-cycle timeline        inspection order
 ```
 
-## Run it locally
+Every interaction is one API call:
 
-Backend (Python 3.11+, uv):
+| Screen action | Request | Response used for |
+|---|---|---|
+| App loads | `GET /api/health`, `GET /api/model` | status dot in the top bar, model card |
+| Drop a file / pick a sample | `POST /api/predict` (multipart) | verdict panel, metrics, timeline, waveform replay |
+| Results screen mounts | `GET /api/rag/status` | show or hide the Assistant panel |
+| "Explain this verdict" / follow-up question | `POST /api/rag/explain` | assistant answer + cited passages |
+| Upload a photo of a scope | `POST /api/predict/image` | 501 until Milestone 4 |
 
-```bash
-cd backend
-uv venv
-source .venv/bin/activate
-uv sync
-uv run uvicorn app.main:app --reload --port 8000
+## Screen 1 — Diagnose (upload)
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ◆ ConverterIQ  fault diagnosis        Diagnose | History | How it works  ● API│
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  Diagnose a converter fault from its         ┌─ Try a sample episode ──────┐ │
+│  current waveform                            │  episode_healthy.json       │ │
+│  Drop a logger export; get a verdict,        │  episode_phase_c_open.json  │ │
+│  a confidence and a cycle-by-cycle replay.   │  episode_unbalance.json     │ │
+│                                              │  episode_harmonics.json     │ │
+│  ┌ - - - - - - - - - - - - - - - - - - - ┐   ├─────────────────────────────┤ │
+│  :            ⬆                          :   │ Model: rules-v0             │ │
+│  :   Drop a recorded episode here        :   │ 8 classes · 20×3 @ 1 kHz    │ │
+│  :   .json or .csv from the converter    :   └─────────────────────────────┘ │
+│  :   logger, up to 50 MB                 :                                   │
+│  :   [ Choose file ]  [ 📷 Photo (M4) ]  :                                   │
+│  └ - - - - - - - - - - - - - - - - - - - ┘                                   │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Frontend (Node 20+):
+Design decisions: a single drop zone is the only required action; four sample
+episodes let a reviewer try the app without any data; the model card shows
+which classifier version produced the result, which matters once the CNN
+replaces the rule-based stand-in.
 
-```bash
-cd frontend
-npm install
-npm run dev          # http://localhost:5173, proxies /api -> :8000
+## Screen 2 — Results
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ◆ ConverterIQ                          Diagnose | History | How it works  ● │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ 📄 episode_phase_c_open.json · 40 cycles · 20×3 @ 1 kHz      [Upload another]│
+├───────────────────────────────────────────────────┬──────────────────────────┤
+│ Three-phase grid current — instantaneous          │ ▌FAULT DETECTED          │
+│ ┌───────────────────────────────────────────────┐ │ Phase C disconnection    │
+│ │  ~A~   ~B~   ___C flat___   (dark scope,      │ │ Phase C current collapses│
+│ │        4-cycle window, animated replay)       │ │ to zero; A and B carry   │
+│ └───────────────────────────────────────────────┘ │ the load. First seen at  │
+│ [Pause] ─────●──────────── cycle 15/40  0.5× 1× 3×│ cycle 9 of 40.           │
+│ ┌────────┬────────┬────────┬──────────┬─────────┐ ├──────────────────────────┤
+│ │RMS A   │RMS B   │RMS C   │Unbalance │Distort. │ │ Confidence        87%    │
+│ │1512 A  │1498 A  │11 A    │49.3 %    │2.8 %    │ │ ████████████████░░░      │
+│ └────────┴────────┴────────┴──────────┴─────────┘ │ High confidence on a     │
+├───────────────────────────────────────────────────┤ known class.             │
+│ Cycle-by-cycle                                    ├──────────────────────────┤
+│ ■■■■■■■■▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │ Next most likely         │
+│ (green = nominal, red = fault, click to jump)     │ Grid unbalance      2 %  │
+├───────────────────────────────────────────────────┤ DC offset           1 %  │
+│ Assistant                        21 passages idx. ├──────────────────────────┤
+│ ┌───────────────────────────────────────────────┐ │ ● Signature matches the  │
+│ │ Explain this verdict                          │ │   training distribution  │
+│ │ A phase disconnection means ... [primer.txt]  │ ├──────────────────────────┤
+│ │ The 41% unbalance supports ... [primer.txt]   │ │ [  Download report   ]   │
+│ │ Inspect first: 1. confirm phase C RMS ...     │ │ [ Analyse another ep. ]  │
+│ │ [Show 5 sources]        gemini-2.5-flash 4 s  │ │                          │
+│ └───────────────────────────────────────────────┘ │ rules-v0 · 0.6 ms        │
+│ (What should I inspect first?) (Sensor fault?)    │                          │
+│ [ Ask about this diagnosis…              ] [Ask]  │                          │
+└───────────────────────────────────────────────────┴──────────────────────────┘
 ```
 
-Or both with Docker:
+Design decisions: the verdict sits in the right rail so it is visible without
+scrolling; the waveform replay and per-cycle strip let the engineer verify the
+verdict against the raw signal rather than trust a label; the Assistant panel
+appears below the evidence, not above it, and every statement it makes carries a
+citation to a document in the knowledge base. The panel hides itself when the
+knowledge base is not loaded, so the app degrades to a plain classifier.
 
-```bash
-docker compose up --build   # UI on http://localhost:5173, API on :8000
+## Screen 3 — History and How it works
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Episode history                                              │
+│ File                      Verdict                 Conf. When │
+│ episode_phase_c_open.json [Phase C disconnection] 87%  12:04 │
+│ episode_healthy.json      [Nominal operation]     94%  12:01 │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-Then drop `backend/sample_data/episode_phase_c_open.json` onto the upload
-area.
+History is kept in browser memory for the session (persistent storage is a
+Milestone 4 item). "How it works" is a four-step explainer: parse → features →
+classify → explain.
 
-## API
+## What is implemented now vs. planned
 
-| Method | Path             | Body                          | Returns                                   |
-|--------|------------------|-------------------------------|-------------------------------------------|
-| GET    | `/api/health`    | –                             | `{status, model_version}`                 |
-| GET    | `/api/model`     | –                             | model card: classes, input shape, version |
-| POST   | `/api/predict`   | multipart file (.json / .csv) | episode diagnosis, see below              |
-| POST   | `/api/predict/image` | multipart image           | 501 until photo ingestion ships (M4)      |
-
-`/api/predict` response (abridged):
-
-```json
-{
-  "episode": {"filename": "...", "n_cycles": 386, "sample_rate_hz": 1000},
-  "verdict": {"label": "Phase C disconnection", "healthy": false,
-              "confidence": 0.96, "alternatives": [{"label": "...", "probability": 0.02}]},
-  "cycles": [{"index": 0, "rms": [1414, 1411, 1413], "unbalance": 0.003,
-              "distortion": 0.01, "label": "Nominal operation", "confidence": 0.91}],
-  "waveform": [[...60 values...], ...],
-  "in_distribution": true,
-  "inference_ms": 0.6
-}
-```
-
-### Input format
-
-Either the raw Zenodo export (a JSON list of records with a 60-value
-`mea_value`: 20 samples × 3 phases, phase-major) or a CSV with 60 numeric
-columns per row. Records with other lengths are rejected with a 422 and a
-message saying what was found.
-
-## Swapping in the real model
-
-`backend/app/model.py` exposes one function, `classify(window) -> Prediction`.
-Replace the rule block with a call into the trained CNN (ONNX / TorchScript),
-keep the return type, and nothing else changes.
-
-## Roadmap
-
-1. Data processing + web interface — Oct 11
-2. Containerised model, basic mock-up — Oct 20  ← this
-3. Integrate model into running system — Nov 12
-4. User-ready interface + screening, photo ingestion — Nov 22
-5. Deployment-ready, no bugs — Dec 1
-6. Kubernetes deployment + showcase — Dec 10
+| Element | Milestone 2 | Later |
+|---|---|---|
+| Upload, parsing, per-cycle features, replay | working | — |
+| Classifier | rule-based stand-in with the CNN's API contract | 1D CNN from `ml/` (M3) |
+| Assistant | working, grounded on a seed knowledge base | larger corpus, streaming answers (M3–M4) |
+| Photo of a scope | button present, API returns 501 | image ingestion (M4) |
+| Download report | button present | PDF export (M4) |
+| History | in-memory | persisted per user (M4) |

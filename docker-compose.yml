@@ -48,5 +48,24 @@ services:
     tty: true
     depends_on: [chromadb]
 
+  # ---- ML pipeline (milestone 2, section 4). Raw data at ml/data/id_mea_2.json (git-ignored).
+  #   docker compose run --build --rm ml-preprocess
+  #   docker compose run --build --rm ml-train --epochs 3 --limit 20000 --skip-rf
+  ml-preprocess:
+    build: ./ml
+    profiles: ["ml"]
+    volumes:
+      - ./ml/data:/ml/data
+      - ./ml/experiments:/ml/experiments
+    entrypoint: ["python", "-m", "src.preprocess"]
+
+  ml-train:
+    build: ./ml
+    profiles: ["ml"]
+    volumes:
+      - ./ml/data:/ml/data
+      - ./ml/experiments:/ml/experiments
+    entrypoint: ["python", "-m", "src.train"]
+
 volumes:
   chroma-data:

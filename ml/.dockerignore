@@ -1,0 +1,5 @@
+data/
+experiments/*/model.keras
+notebooks/
+.venv/
+__pycache__/
