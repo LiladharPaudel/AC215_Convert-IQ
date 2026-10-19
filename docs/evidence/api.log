@@ -1,0 +1,17 @@
+api-1  | INFO:     Started server process [1]
+api-1  | INFO:     Waiting for application startup.
+api-1  | INFO:     Application startup complete.
+api-1  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+api-1  | INFO:     172.21.0.4:33600 - "POST /api/predict HTTP/1.1" 200 OK
+api-1  | INFO:     172.21.0.4:33610 - "GET /api/rag/status HTTP/1.1" 200 OK
+api-1  | INFO:     172.21.0.4:49096 - "POST /api/rag/explain HTTP/1.1" 200 OK
+api-1  | INFO:     Shutting down
+api-1  | INFO:     Waiting for application shutdown.
+api-1  | INFO:     Application shutdown complete.
+api-1  | INFO:     Finished server process [1]
+api-1  | INFO:     Started server process [1]
+api-1  | INFO:     Waiting for application startup.
+api-1  | INFO:     Application startup complete.
+api-1  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+api-1  | INFO:     172.21.0.1:52620 - "POST /api/predict HTTP/1.1" 200 OK
+api-1  | INFO:     172.21.0.1:52626 - "POST /api/predict HTTP/1.1" 200 OK

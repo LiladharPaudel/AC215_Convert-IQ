@@ -103,6 +103,14 @@ chunking strategies, logs and the end-to-end example.
 
 **Demo video:** https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
 
+## Milestone 2 evidence
+
+- Running containers, local Docker (api, web, chromadb): [`docs/running-containers.png`](docs/running-containers.png), [`docs/evidence/docker-ps.txt`](docs/evidence/docker-ps.txt)
+- Sample input -> output: [`backend/sample_data/episode_phase_c_open.json`](backend/sample_data/episode_phase_c_open.json) -> [`docs/evidence/predict_phase_c_open.json`](docs/evidence/predict_phase_c_open.json) (verdict: Phase C disconnection, 0.87); healthy episode -> [`docs/evidence/predict_healthy.json`](docs/evidence/predict_healthy.json)
+- API container log: [`docs/evidence/api.log`](docs/evidence/api.log)
+- RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
+- Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
 ## Swapping in the real model
 
 `backend/app/model.py` exposes one function, `classify(window) -> Prediction`.

@@ -1,0 +1,4 @@
+CONTAINER ID   IMAGE                    COMMAND                  CREATED             STATUS              PORTS                                         NAMES
+a4e0760c511a   cf1afe94d1d5             "uvicorn app.main:ap…"   33 minutes ago      Up About a minute   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp   converter-iq-mlops-api-1
+eef35d71103e   4c44e8b789a4             "/docker-entrypoint.…"   About an hour ago   Up About a minute   0.0.0.0:5173->80/tcp, [::]:5173->80/tcp       converter-iq-mlops-web-1
+ce6c157246b8   chromadb/chroma:latest   "dumb-init -- chroma…"   About an hour ago   Up 11 minutes       0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp   converter-iq-mlops-chromadb-1
