@@ -64,6 +64,7 @@ npm run dev          # http://localhost:5173, proxies /api -> :8000
 ```
 
 ## Run with Docker:
+Make sure Docker Desktop is running, then start the full stack.
 
 To run the full system (frontend, backend, ChromaDB, and optional assistant) using Docker:
 
