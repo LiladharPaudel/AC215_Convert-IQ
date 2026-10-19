@@ -1,0 +1,28 @@
+{
+  "final_test_comparison": {
+    "decision_tree": {
+      "accuracy": 0.861066,
+      "balanced_accuracy": 0.640033,
+      "macro_f1": 0.640501,
+      "weighted_f1": 0.859717
+    },
+    "random_forest": {
+      "accuracy": 0.884141,
+      "balanced_accuracy": 0.62279,
+      "macro_f1": 0.634413,
+      "weighted_f1": 0.868589
+    },
+    "final_1d_cnn": {
+      "accuracy": 0.7944273842363677,
+      "balanced_accuracy": 0.7404464680470939,
+      "macro_f1": 0.6573146448516998,
+      "weighted_f1": 0.8264318432405514,
+      "pred_healthy": 0.5975294505456376
+    }
+  },
+  "selection_statement": "The final 1D CNN is preferred for balanced multi-class fault classification because it has the highest balanced accuracy and macro-F1. Random Forest has the highest overall accuracy and weighted F1.",
+  "ood_status": {
+    "implemented_for_ms2": false,
+    "note": "Current uncertainty flags are confidence heuristics only and are not a validated OOD detector."
+  }
+}
