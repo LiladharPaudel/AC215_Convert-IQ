@@ -63,13 +63,23 @@ npm install
 npm run dev          # http://localhost:5173, proxies /api -> :8000
 ```
 
-Or both with Docker:
+## Run with Docker:
+
+To run the full system (frontend, backend, ChromaDB, and optional assistant) using Docker:
 
 ```bash
 cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
-# optional, for the assistant: put a Vertex AI service-account key at secrets/llm-service-account.json
-docker compose up --build   # UI on :5173, API on :8000, ChromaDB on :8001
-docker compose run --build --rm rag-index   # one-off: build the knowledge base (needs Vertex AI creds)
+
+# optional (assistant only):
+# place a Vertex AI service-account key at secrets/llm-service-account.json
+
+docker compose up --build   # starts all services:
+                            # - Frontend on :5173
+                            # - Backend API on :8000
+                            # - ChromaDB on :8001
+
+docker compose run --build --rm rag-index   # one-off job to build the knowledge base
+                                            # (requires Vertex AI credentials)
 ```
 
 The assistant panel in the UI hides itself until the knowledge base is built,
