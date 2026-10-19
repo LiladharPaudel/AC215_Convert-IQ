@@ -1,0 +1,17 @@
+2026-10-19 07:07:43,408 | INFO    | log file: /ml/data/processed/logs/preprocess-20261019-070743.log
+2026-10-19 07:07:43,411 | INFO    | raw=/ml/data/id_mea_2.json limit=none
+2026-10-19 07:08:37,259 | INFO    | read 386705 rows, 48 distinct labels
+2026-10-19 07:08:37,336 | INFO    | label runs=33627  healthy->fault=16813  fault->fault=0
+2026-10-19 07:08:41,329 | INFO    | blocks=16814 (fault=16813, healthy-only=1)
+2026-10-19 07:08:41,477 | INFO    | block split: train=11770 val=2522 test=2522
+2026-10-19 07:08:41,593 | INFO    | train rows= 270688 labels=48
+2026-10-19 07:08:41,642 | INFO    | val   rows=  58287 labels=48
+2026-10-19 07:08:41,682 | INFO    | test  rows=  57730 labels=48
+2026-10-19 07:08:41,684 | INFO    | leakage checks passed (no episode spans two splits)
+2026-10-19 07:08:42,163 | INFO    | saturation filter: excluded 604 of 386705 rows
+2026-10-19 07:09:31,744 | INFO    | tensors: X=(386101, 20, 3) y=(386101,)
+2026-10-19 07:09:45,103 | INFO    | saved train: (270235, 20, 3)
+2026-10-19 07:09:45,261 | INFO    | saved val: (58227, 20, 3)
+2026-10-19 07:09:45,488 | INFO    | saved test: (57639, 20, 3)
+2026-10-19 07:09:51,661 | INFO    | channel_scale (train median |x| per phase) = [3840.260009765625, 3853.7900390625, 3835.449951171875]
+2026-10-19 07:09:51,674 | INFO    | done in 128.3s -> /ml/data/processed
