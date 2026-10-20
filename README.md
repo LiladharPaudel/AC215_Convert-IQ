@@ -76,9 +76,10 @@ cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
 # place a Vertex AI service-account key at secrets/llm-service-account.json
 
 docker compose up --build   # starts all services:
-                            # - Frontend on :5173
-                            # - Backend API on :8000
+                            # - Frontend on :5173 (http://localhost:5173)
+                            # - Backend API on :8000 (http://localhost:8000/docs)
                             # - ChromaDB on :8001
+
 
 docker compose run --build --rm rag-index   # one-off job to build the knowledge base
                                             # (requires Vertex AI credentials)
