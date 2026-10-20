@@ -69,6 +69,26 @@ analysis are in `experiments/notebook_results.md`.
 | Python / TensorFlow | 3.11 / `tensorflow-cpu>=2.16`, pinned in `uv.lock` |
 | Data | `id_mea_2.json`, 386,705 records |
 
+## Deployment contract: train offline, deploy the artifact
+
+Training is an offline job and is never part of a build or deployment. The deployable
+unit is the saved model plus its scaler:
+
+| Artifact | Path | Produced by |
+|---|---|---|
+| Trained CNN | `ml/data/processed/final_cnn_k5_alpha040.keras` (committed, 2.6 MB) | `modeling/train_final_cnn.py` (service `ml-train`) |
+| Channel scale | `ml/data/processed/channel_scale.npy` (committed) | `src/preprocess.py`, re-saved by training |
+| Inference wrapper | `modeling/inference.py` | loads both, returns structured JSON for one cycle |
+
+- **Milestone 2 (now):** the live backend uses the rule-based stand-in in `backend/app/model.py`
+  (`rules-v0`). The trained CNN exists, is committed, and can be exercised with
+  `docker compose run --rm ml-infer ...`, but it is not yet behind the API.
+- **Milestone 3:** `backend/app/model.py` loads the committed `.keras` and `channel_scale.npy`
+  at startup (or an ONNX export of them) and calls the same logic as `inference.py`. The 48 raw
+  codes are mapped onto the 8 product labels. No training code or raw data enters the backend
+  image; `ml-train` is only ever run by hand to produce a new artifact, which is then committed
+  and picked up by the next backend build.
+
 ## Run it
 
 Raw JSON at `ml/data/id_mea_2.json` (git-ignored). From the repo root:
@@ -76,7 +96,7 @@ Raw JSON at `ml/data/id_mea_2.json` (git-ignored). From the repo root:
 ```bash
 docker compose run --build --rm ml-preprocess          # stage 1, ~2 min -> data/processed/
 docker compose run --build --rm ml-baselines           # decision tree + random forest -> modeling/baseline_results.json
-docker compose run --build --rm ml-train               # final CNN, ~1 h CPU -> data/processed/final_cnn_k5_alpha040.keras
+docker compose run --build --rm ml-train               # retrain only when you want a new artifact (~1 h CPU); not part of deployment
 docker compose run --build --rm ml-infer --input data/examples/one_cycle.json --output data/examples/one_cycle_out.json
 ```
 

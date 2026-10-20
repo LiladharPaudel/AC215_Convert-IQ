@@ -85,6 +85,21 @@ docker compose run --build --rm rag-index   # one-off job to build the knowledge
                                             # (requires Vertex AI credentials)
 ```
 
+## One command
+
+```bash
+./run_pipeline.sh            # app + knowledge base + ML preprocess, baselines, inference check
+./run_pipeline.sh --train    # retrain the CNN (~1 h CPU). Opt-in: deployment uses the committed artifact
+./run_pipeline.sh --skip-rag # no GCP key available
+./run_pipeline.sh --skip-ml  # no raw dataset available
+./run_pipeline.sh --down     # stop the app afterwards
+```
+
+The script chains the compose services in order: `api`/`web`/`chromadb` → `rag-index` (+ `--example`) →
+`ml-preprocess` → `ml-baselines` → `ml-train` (opt-in) → `ml-infer` on one sample cycle. Stages whose
+inputs are missing (GCP key, raw dataset) are skipped with a warning rather than failing, so a fresh
+clone with no credentials still brings up the app.
+
 The assistant panel in the UI hides itself until the knowledge base is built,
 so the app works without GCP credentials.
 
@@ -143,6 +158,15 @@ chunking strategies, logs and the end-to-end example.
 - API container log: [`docs/evidence/api.log`](docs/evidence/api.log)
 - RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
 - Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
+## Model in the backend: stand-in now, trained CNN in Milestone 3
+
+The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in
+(`rules-v0`) behind the final API contract. The 1D CNN is trained offline in the `ml` container and
+its artifact (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`) is committed;
+`ml/modeling/inference.py` already wraps it. In Milestone 3 `backend/app/model.py` loads that
+artifact at startup, so deployment consumes the trained model and retraining stays a separate,
+manual job. See `ml/README.md`, "Deployment contract".
 
 ## Swapping in the real model
 

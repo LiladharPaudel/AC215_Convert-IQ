@@ -1,0 +1,34 @@
+{
+  "model_output": {
+    "top_predictions": [
+      {
+        "fault_id": 15,
+        "probability": 0.9992815852165222
+      },
+      {
+        "fault_id": 13,
+        "probability": 0.0007183761335909367
+      },
+      {
+        "fault_id": 26,
+        "probability": 4.330927616535973e-09
+      }
+    ],
+    "top1_confidence": 0.9992815852165222,
+    "top1_top2_margin": 0.9985632300376892
+  },
+  "signal_features": {
+    "rms": {
+      "phase_a": 1495.9093017578125,
+      "phase_b": 1503.8299560546875,
+      "phase_c": 25.07518768310547
+    },
+    "phase_imbalance_percent": 97.51305122667003,
+    "dominant_harmonics": [],
+    "thd_percent": null
+  },
+  "uncertainty": {
+    "low_confidence": false,
+    "close_top_classes": false
+  }
+}

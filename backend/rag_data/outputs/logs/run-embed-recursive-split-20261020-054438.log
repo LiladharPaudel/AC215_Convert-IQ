@@ -1,0 +1,5 @@
+2026-10-20 05:44:38,709 | INFO    | rag.embed-recursive-split | log file: /srv/rag_data/outputs/logs/run-embed-recursive-split-20261020-054438.log
+2026-10-20 05:44:38,717 | INFO    | rag.embed-recursive-split | loaded 21 chunks from /srv/rag_data/outputs/chunks-recursive-split.jsonl
+2026-10-20 05:44:38,718 | INFO    | rag.embed-recursive-split | model=gemini-embedding-001 dim=768 batch_size=100
+2026-10-20 05:44:40,335 | INFO    | rag.embed-recursive-split | batch   1: embedded  21 chunks (1.6s elapsed)
+2026-10-20 05:44:40,339 | INFO    | rag.embed-recursive-split | embedding complete: 21 vectors -> /srv/rag_data/outputs/embeddings-recursive-split.jsonl

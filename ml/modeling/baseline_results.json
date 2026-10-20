@@ -1,16 +1,16 @@
 {
   "decision_tree": {
     "model": "decision_tree",
-    "accuracy": 0.8610662919204011,
-    "balanced_accuracy": 0.6400329672879409,
-    "macro_f1": 0.6405014324285778,
-    "weighted_f1": 0.859717222843609
+    "accuracy": 0.8606499071809018,
+    "balanced_accuracy": 0.6409462899056785,
+    "macro_f1": 0.64090053944429,
+    "weighted_f1": 0.8595813760465073
   },
   "random_forest": {
     "model": "random_forest",
-    "accuracy": 0.8841409462343205,
-    "balanced_accuracy": 0.6227902703388773,
-    "macro_f1": 0.6344130825893508,
-    "weighted_f1": 0.8685894706764097
+    "accuracy": 0.8843491386040702,
+    "balanced_accuracy": 0.6235554456465735,
+    "macro_f1": 0.6348800705097783,
+    "weighted_f1": 0.8686812611220219
   }
 }

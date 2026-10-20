@@ -119,7 +119,7 @@ classify → explain.
 | Element | Milestone 2 | Later |
 |---|---|---|
 | Upload, parsing, per-cycle features, replay | working | — |
-| Classifier | rule-based stand-in with the CNN's API contract | 1D CNN from `ml/` (M3) |
+| Classifier | rule-based stand-in behind the final API contract; trained CNN artifact committed under `ml/` | backend loads the committed CNN artifact at startup, no retraining (M3) |
 | Assistant | working, grounded on a seed knowledge base | larger corpus, streaming answers (M3–M4) |
 | Photo of a scope | button present, API returns 501 | image ingestion (M4) |
 | Download report | button present | PDF export (M4) |
