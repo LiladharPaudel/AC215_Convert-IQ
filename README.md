@@ -78,7 +78,7 @@ cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
 docker compose up --build   # starts all services:
                             # - Frontend on :5173 (http://localhost:5173)
                             # - Backend API on :8000 (http://localhost:8000/docs)
-                            # - ChromaDB on :8001
+                            # - ChromaDB on :8001 # local vector database (no browser UI)
 
 
 docker compose run --build --rm rag-index   # one-off job to build the knowledge base
