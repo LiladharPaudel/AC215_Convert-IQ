@@ -88,17 +88,16 @@ docker compose run --build --rm rag-index   # one-off job to build the knowledge
 ## One command
 
 ```bash
-./run_pipeline.sh            # app + knowledge base + ML preprocess, baselines, inference check
-./run_pipeline.sh --train    # retrain the CNN (~1 h CPU). Opt-in: deployment uses the committed artifact
-./run_pipeline.sh --skip-rag # no GCP key available
-./run_pipeline.sh --skip-ml  # no raw dataset available
-./run_pipeline.sh --down     # stop the app afterwards
+./run_pipeline.sh
 ```
 
-The script chains the compose services in order: `api`/`web`/`chromadb` → `rag-index` (+ `--example`) →
-`ml-preprocess` → `ml-baselines` → `ml-train` (opt-in) → `ml-infer` on one sample cycle. Stages whose
-inputs are missing (GCP key, raw dataset) are skipped with a warning rather than failing, so a fresh
-clone with no credentials still brings up the app.
+That single command starts the app (api, web, chromadb), builds the RAG knowledge base and writes the
+end-to-end example, preprocesses the dataset, trains the baselines, and runs one sample cycle through the
+saved CNN. Stages whose inputs are missing (GCP key, raw dataset) are skipped with a warning, so a fresh
+clone with no credentials still brings up the app. Training the CNN is opt-in because the trained
+artifact is already committed and deployment never retrains.
+
+Optional flags: `--train` (retrain the CNN, ~1 h CPU), `--skip-rag`, `--skip-ml`, `--down` (stop the app afterwards).
 
 The assistant panel in the UI hides itself until the knowledge base is built,
 so the app works without GCP credentials.
