@@ -87,22 +87,31 @@ docker compose run --build --rm rag-index   # one-off job to build the knowledge
 
 ## One command
 
+**Prerequisites** (once): Docker Desktop installed and running, then clone the repo and check out the branch:
+
 ```bash
-./run_pipeline.sh
+git clone https://github.com/LiladharPaudel/AC215_Convert-IQ.git
+cd AC215_Convert-IQ
+git checkout milestone2
+```
+
+Optional, only if you want the full pipeline rather than just the app: a Vertex AI service-account key at
+`secrets/llm-service-account.json` with `GCP_PROJECT` set in `.env` (for the RAG stages), and the raw dataset
+`id_mea_2.json` at `ml/data/` (for the ML stages).
+
+**Run everything:**
+
+```bash
+bash run_pipeline.sh
 ```
 
 That single command starts the app (api, web, chromadb), builds the RAG knowledge base and writes the
 end-to-end example, preprocesses the dataset, trains the baselines, and runs one sample cycle through the
-saved CNN. Stages whose inputs are missing (GCP key, raw dataset) are skipped with a warning, so a fresh
-clone with no credentials still brings up the app. Training the CNN is opt-in because the trained
-artifact is already committed and deployment never retrains.
+saved CNN. Stages whose inputs are missing are skipped with a warning, so a fresh clone with no credentials
+still brings up the app at http://localhost:5173. Training the CNN is opt-in because the trained artifact
+is already committed and deployment never retrains.
 
-Prerequisites: Docker Desktop running, and `git checkout milestone2`. Nothing else is required for the app
-itself. To also run the RAG stages, put a Vertex AI service-account key at `secrets/llm-service-account.json`
-and set `GCP_PROJECT` in `.env`; to run the ML stages, place `id_mea_2.json` at `ml/data/`. If the script
-isn't executable on your machine, `bash run_pipeline.sh` works the same.
-
-Optional flags: `--train` (retrain the CNN, ~1 h CPU), `--skip-rag`, `--skip-ml`, `--down` (stop the app afterwards).
+Flags: `--train` (retrain the CNN, ~1 h CPU) · `--skip-rag` · `--skip-ml` · `--down` (stop the app afterwards).
 
 The assistant panel in the UI hides itself until the knowledge base is built,
 so the app works without GCP credentials.
