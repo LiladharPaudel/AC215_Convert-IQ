@@ -97,6 +97,11 @@ saved CNN. Stages whose inputs are missing (GCP key, raw dataset) are skipped wi
 clone with no credentials still brings up the app. Training the CNN is opt-in because the trained
 artifact is already committed and deployment never retrains.
 
+Prerequisites: Docker Desktop running, and `git checkout milestone2`. Nothing else is required for the app
+itself. To also run the RAG stages, put a Vertex AI service-account key at `secrets/llm-service-account.json`
+and set `GCP_PROJECT` in `.env`; to run the ML stages, place `id_mea_2.json` at `ml/data/`. If the script
+isn't executable on your machine, `bash run_pipeline.sh` works the same.
+
 Optional flags: `--train` (retrain the CNN, ~1 h CPU), `--skip-rag`, `--skip-ml`, `--down` (stop the app afterwards).
 
 The assistant panel in the UI hides itself until the knowledge base is built,
