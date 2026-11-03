@@ -1,0 +1,22 @@
+{
+  "model": "data/processed/final_cnn_k5_alpha040.keras",
+  "scale": "data/processed/channel_scale.npy",
+  "splits": {
+    "val": {
+      "n": 58227,
+      "shape": [
+        58227,
+        48
+      ],
+      "max_prob_disagreement": 0.0
+    },
+    "test": {
+      "n": 57639,
+      "shape": [
+        57639,
+        48
+      ],
+      "max_prob_disagreement": 0.0
+    }
+  }
+}
