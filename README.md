@@ -203,6 +203,36 @@ git checkout <commit> && dvc checkout
 The backend never trains; it loads the DVC-tracked model (`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras.dvc`
 or the same object from the bucket at startup). Retraining is `dvc repro train`, then commit `dvc.lock` and `dvc push`.
 
+## Serverless training on Vertex AI
+
+Training runs as a **Vertex AI Custom Job** using the same `ml` image we run locally, so the cloud run
+and `docker compose run ml-train` execute identical code. Config: `ml/vertex/train_job.yaml`;
+one-command submit: `ml/vertex/submit_train_job.sh`.
+
+```bash
+bash ml/vertex/submit_train_job.sh --epochs 3     # plumbing run (~10 min)
+bash ml/vertex/submit_train_job.sh                # full 70-epoch run (~1 h on n1-standard-8)
+```
+
+The script builds and pushes the image with Cloud Build (`us-central1-docker.pkg.dev/<project>/convert-iq/ml`),
+syncs the DVC-tracked processed arrays to `gs://omega-scope-507518-s3-convert-iq/vertex/processed/`, grants the
+job's service account bucket access, and submits the job. Vertex mounts the bucket at `/gcs/<bucket>/`, so the
+training script reads and writes there unchanged; the resulting `final_cnn_k5_alpha040.keras` lands next to the data.
+
+| Setting | Value |
+|---|---|
+| Machine | `n1-standard-8`, CPU only (219k parameters; multi-GPU not applicable) |
+| Image | built from `ml/Dockerfile` by Cloud Build |
+| Data | `/gcs/omega-scope-507518-s3-convert-iq/vertex/processed` (from `dvc pull preprocess`) |
+| Service account | Compute Engine default, roles `storage.objectAdmin` on the bucket + `aiplatform.user` |
+| Tracking | W&B via `WANDB_API_KEY` env (Secret Manager) once `train_final_cnn.py` is instrumented |
+
+Monitor: `gcloud ai custom-jobs list --region=us-central1`, `gcloud ai custom-jobs stream-logs <JOB_ID> --region=us-central1`,
+or Vertex AI → Training → Custom jobs in the console. Promote a cloud-trained model: copy it to `ml/data/processed/`,
+`dvc commit train`, `dvc push`, commit `dvc.lock`.
+
+First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described in `docs/ms3/vertex-job-9125539218792120320.yaml`.
+
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 
 The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in
