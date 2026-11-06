@@ -1,3 +1,15 @@
+"""ConverterIQ frozen CNN inference: calibrated 48-way and 8-way output.
+
+Replace ml/modeling/inference.py with this file; keep fault_mapping.py/json nearby.
+CLI example (container WORKDIR /ml):
+  python modeling/inference.py --input data/sample.json --output results/prediction.json \\
+    --model data/processed/final_cnn_k5_alpha040.keras \\
+    --scale data/processed/channel_scale.npy \\
+    --temperature-json results/ms3/calibration_logits/temperature.json
+
+No model training occurs. The pretrained Dense(48, softmax) head is converted
+into a *linear head with identical weights* to recover original logits.
+"""
 from __future__ import annotations
 
 import argparse
@@ -5,65 +17,95 @@ import json
 from pathlib import Path
 
 import numpy as np
-from tensorflow import keras
+from fault_mapping import aggregate_probs, load_mapping
 
 
 def asinh_scale(x: np.ndarray, scale: np.ndarray) -> np.ndarray:
-    """Apply the same train-derived preprocessing used by the final CNN."""
-    return np.arcsinh(
-        x / scale.reshape(1, 1, 3)
-    ).astype(np.float32)
+    x = np.asarray(x, dtype=np.float32)
+    scale = np.asarray(scale, dtype=np.float64)
+    if x.ndim != 3 or x.shape[1:] != (20, 3):
+        raise ValueError(f"Expected batch shape (N,20,3), got {x.shape}")
+    if scale.shape != (3,) or not np.isfinite(scale).all() or np.any(scale <= 0):
+        raise ValueError("channel_scale must contain 3 positive finite values")
+    if not np.isfinite(x).all():
+        raise ValueError("Waveform contains NaN/Inf")
+    return np.arcsinh(x / scale.reshape(1, 1, 3)).astype(np.float32)
 
 
 def normalize_waveform(payload: dict) -> np.ndarray:
-    """
-    Return one waveform with shape (20, 3).
-
-    Accepted input formats:
-      {"waveform": [[A0,B0,C0], ..., [A19,B19,C19]]}
-      {"mea_value": [A0..A19, B0..B19, C0..C19]}
-    """
+    """Accept (20,3) waveform or [A0..A19, B0..B19, C0..C19]."""
     if "waveform" in payload:
         x = np.asarray(payload["waveform"], dtype=np.float32)
         if x.shape != (20, 3):
-            raise ValueError(
-                f"'waveform' must have shape (20, 3); got {x.shape}"
-            )
-        return x
-
-    if "mea_value" in payload:
+            raise ValueError(f"'waveform' must have shape (20,3); got {x.shape}")
+    elif "mea_value" in payload:
         values = np.asarray(payload["mea_value"], dtype=np.float32)
         if values.shape != (60,):
-            raise ValueError(
-                f"'mea_value' must contain 60 values; got {values.shape}"
-            )
-        return values.reshape(3, 20).T
-
-    raise ValueError("Input JSON must contain 'waveform' or 'mea_value'.")
+            raise ValueError(f"'mea_value' must contain 60 values; got {values.shape}")
+        x = values.reshape(3, 20).T
+    else:
+        raise ValueError("Input JSON must contain 'waveform' or 'mea_value'")
+    if not np.isfinite(x).all():
+        raise ValueError("Waveform contains NaN/Inf")
+    return x
 
 
 def extract_signal_features(x: np.ndarray) -> dict:
-    """Compute lightweight features used by the LLM interpretation layer."""
-    rms = np.sqrt(np.mean(x ** 2, axis=0))
+    x64 = np.asarray(x, dtype=np.float64)
+    rms = np.sqrt(np.mean(x64 ** 2, axis=0))
     mean_rms = float(np.mean(rms))
-
-    if mean_rms > 0:
-        imbalance = (
-            float(np.max(np.abs(rms - mean_rms))) / mean_rms * 100.0
-        )
-    else:
-        imbalance = 0.0
-
+    imbalance = float(np.max(np.abs(rms - mean_rms)) / mean_rms * 100) if mean_rms > 0 else 0.0
     return {
-        "rms": {
-            "phase_a": float(rms[0]),
-            "phase_b": float(rms[1]),
-            "phase_c": float(rms[2]),
-        },
-        "phase_imbalance_percent": float(imbalance),
+        "rms": {"phase_a": float(rms[0]), "phase_b": float(rms[1]), "phase_c": float(rms[2])},
+        "phase_imbalance_percent": imbalance,
         "dominant_harmonics": [],
         "thd_percent": None,
     }
+
+
+def load_temperature(path: str | Path) -> float:
+    obj = json.loads(Path(path).read_text(encoding="utf-8"))
+    t = obj.get("temperature")
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not np.isfinite(t) or t <= 0:
+        raise ValueError("temperature.json must contain finite positive 'temperature'")
+    return float(t)
+
+
+def calibrated_softmax(logits: np.ndarray, temperature: float) -> np.ndarray:
+    z = np.asarray(logits, dtype=np.float64)
+    if z.shape != (48,) or not np.isfinite(z).all():
+        raise ValueError("Expected finite logits with shape (48,)")
+    if not np.isfinite(temperature) or temperature <= 0:
+        raise ValueError("Temperature must be positive and finite")
+    scaled = z / temperature
+    scaled -= np.max(scaled)  # stable softmax
+    p = np.exp(scaled)
+    return p / np.sum(p)
+
+
+def get_logits_model(model):
+    """Recover original Dense head logits, preserving its trained weights.
+
+    Use once at startup, not on each request. `training=False` disables Dropout.
+    """
+    from tensorflow import keras
+
+    layer = model.layers[-1]
+    if not isinstance(layer, keras.layers.Dense) or layer.units != 48:
+        raise ValueError("Expected a final Dense(48, softmax) layer")
+    if keras.activations.serialize(layer.activation) != "softmax":
+        raise ValueError("Expected softmax activation on final Dense layer")
+    weights = layer.get_weights()
+    if len(weights) not in (1, 2):
+        raise ValueError("Unexpected Dense weight structure")
+    penultimate = keras.Model(inputs=model.inputs, outputs=model.layers[-2].output)
+    inputs = keras.Input(shape=(20, 3))
+    hidden = penultimate(inputs, training=False)
+    linear = keras.layers.Dense(48, activation=None, use_bias=(len(weights) == 2))
+    outputs = linear(hidden)
+    result = keras.Model(inputs, outputs)
+    linear.set_weights(weights)
+    return result
 
 
 def predict_context(
@@ -72,80 +114,94 @@ def predict_context(
     waveform: np.ndarray,
     low_confidence_threshold: float = 0.60,
     close_margin_threshold: float = 0.10,
+    *,
+    temperature: float = 1.0,
+    mapping: dict | None = None,
+    logits_model=None,
 ) -> dict:
-    x_batch = waveform[np.newaxis, ...]
-    x_scaled = asinh_scale(x_batch, channel_scale)
+    """Infer once, calibrate original logits, aggregate into eight product groups.
 
-    prob = model.predict(x_scaled, verbose=0)[0]
-    top3 = np.argsort(prob)[::-1][:3]
-
+    If logits_model was created at startup, pass it here to avoid reconstruction.
+    Legacy model_output / signal_features / uncertainty fields are retained.
+    Flags are heuristic only; 0.60/0.10 have not been revalidated after calibration.
+    """
+    if logits_model is None:
+        logits_model = get_logits_model(model)
+    if mapping is None:
+        mapping = load_mapping()
+    x = np.asarray(waveform, dtype=np.float32)
+    if x.shape != (20, 3):
+        raise ValueError(f"Expected waveform shape (20,3); got {x.shape}")
+    x_scaled = asinh_scale(x[None, ...], channel_scale)
+    logits = np.asarray(logits_model.predict(x_scaled, verbose=0), dtype=np.float64)
+    if logits.shape != (1, 48):
+        raise ValueError(f"Expected logits model output shape (1,48), got {logits.shape}")
+    prob = calibrated_softmax(logits[0], temperature)
+    grouped = aggregate_probs(prob, mapping=mapping)
+    top3 = np.argsort(-prob, kind="stable")[:3]
+    group_top = np.argsort(-grouped, kind="stable")
+    by_id = {g["product_id"]: g for g in mapping["groups"]}
     top_predictions = [
-        {
-            "fault_id": int(class_id),
-            "probability": float(prob[class_id]),
-        }
-        for class_id in top3
+        {"fault_id": int(k), "probability": float(prob[k])}
+        for k in top3
     ]
-
-    top1_confidence = float(prob[top3[0]])
-    top1_top2_margin = float(prob[top3[0]] - prob[top3[1]])
-
+    product_predictions = [
+        {
+            "product_id": int(g),
+            "key": by_id[int(g)]["key"],
+            "label": by_id[int(g)]["label"],
+            "probability": float(grouped[g]),
+        }
+        for g in group_top
+    ]
+    confidence = float(prob[top3[0]])
+    margin = float(prob[top3[0]] - prob[top3[1]])
     return {
         "model_output": {
             "top_predictions": top_predictions,
-            "top1_confidence": top1_confidence,
-            "top1_top2_margin": top1_top2_margin,
+            "top1_confidence": confidence,
+            "top1_top2_margin": margin,
+            "temperature": float(temperature),
+            "calibration_applied": True,
         },
-        "signal_features": extract_signal_features(waveform),
+        "product_output": {
+            "top_product": product_predictions[0],
+            "product_predictions": product_predictions,
+            "taxonomy": mapping["taxonomy"],
+        },
+        "signal_features": extract_signal_features(x),
         "uncertainty": {
-            "low_confidence": bool(
-                top1_confidence < low_confidence_threshold
-            ),
-            "close_top_classes": bool(
-                top1_top2_margin < close_margin_threshold
-            ),
+            "low_confidence": bool(confidence < low_confidence_threshold),
+            "close_top_classes": bool(margin < close_margin_threshold),
+            "thresholds_validated_after_calibration": False,
         },
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Run ConverterIQ CNN inference and emit LLM-ready context."
-    )
+    parser = argparse.ArgumentParser(description="ConverterIQ CNN -> calibrated ML/LLM context")
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument(
-        "--model",
-        type=Path,
-        default=Path("ml/data/processed/final_cnn_k5_alpha040.keras"),
-    )
-    parser.add_argument(
-        "--scale",
-        type=Path,
-        default=Path("ml/data/processed/channel_scale.npy"),
-    )
+    parser.add_argument("--model", type=Path, default=Path("data/processed/final_cnn_k5_alpha040.keras"))
+    parser.add_argument("--scale", type=Path, default=Path("data/processed/channel_scale.npy"))
+    parser.add_argument("--temperature-json", required=True, type=Path,
+                        help="Use validation-fitted calibration_logits/temperature.json")
+    parser.add_argument("--mapping", type=Path, default=Path(__file__).with_name("fault_mapping.json"))
     args = parser.parse_args()
-
-    with args.input.open("r") as f:
-        payload = json.load(f)
-
+    payload = json.loads(args.input.read_text(encoding="utf-8"))
     waveform = normalize_waveform(payload)
     channel_scale = np.load(args.scale)
+    temperature = load_temperature(args.temperature_json)
+    mapping = load_mapping(args.mapping)
+    from tensorflow import keras
     model = keras.models.load_model(args.model, compile=False)
-
-    result = predict_context(
-        model=model,
-        channel_scale=channel_scale,
-        waveform=waveform,
-    )
-
+    logits_model = get_logits_model(model)
+    result = predict_context(model, channel_scale, waveform,
+                             temperature=temperature, mapping=mapping, logits_model=logits_model)
     if "sample_id" in payload:
         result = {"sample_id": payload["sample_id"], **result}
-
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w") as f:
-        json.dump(result, f, indent=2)
-
+    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"Saved inference context to: {args.output}")
 
 

@@ -1,0 +1,35 @@
+{
+  "val": {
+    "sample_count": 58227,
+    "temperature": 1.139507291388083,
+    "before": {
+      "accuracy": 0.789925635873392,
+      "ece": 0.05517122884029698,
+      "mean_confidence": 0.8258751632579074
+    },
+    "after": {
+      "accuracy": 0.789925635873392,
+      "ece": 0.052805097718531556,
+      "mean_confidence": 0.8145189425133039
+    },
+    "nonempty_bins_before": 15,
+    "nonempty_bins_after": 15
+  },
+  "test": {
+    "sample_count": 57639,
+    "temperature": 1.139507291388083,
+    "before": {
+      "accuracy": 0.7944273842363677,
+      "ece": 0.05588683727807999,
+      "mean_confidence": 0.8288850604391655
+    },
+    "after": {
+      "accuracy": 0.7944273842363677,
+      "ece": 0.05346948170304219,
+      "mean_confidence": 0.8175661500730987
+    },
+    "nonempty_bins_before": 13,
+    "nonempty_bins_after": 13
+  },
+  "note": "Reliability plots use original logits and temperature fit on ID validation only. Empty confidence bins omitted from curves."
+}

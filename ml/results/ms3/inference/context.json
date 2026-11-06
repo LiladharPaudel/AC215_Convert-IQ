@@ -1,0 +1,97 @@
+{
+  "sample_id": "ms3_test_001",
+  "model_output": {
+    "top_predictions": [
+      {
+        "fault_id": 0,
+        "probability": 0.9999999999998772
+      },
+      {
+        "fault_id": 5,
+        "probability": 1.21000911384091e-13
+      },
+      {
+        "fault_id": 7,
+        "probability": 1.8803050857008604e-15
+      }
+    ],
+    "top1_confidence": 0.9999999999998772,
+    "top1_top2_margin": 0.9999999999997562,
+    "temperature": 1.139507291388083,
+    "calibration_applied": true
+  },
+  "product_output": {
+    "top_product": {
+      "product_id": 0,
+      "key": "healthy",
+      "label": "Healthy / Normal Operation",
+      "probability": 0.9999999999998772
+    },
+    "product_predictions": [
+      {
+        "product_id": 0,
+        "key": "healthy",
+        "label": "Healthy / Normal Operation",
+        "probability": 0.9999999999998772
+      },
+      {
+        "product_id": 1,
+        "key": "ac_grid_short_circuit",
+        "label": "AC Grid Short Circuit",
+        "probability": 1.2288214010420506e-13
+      },
+      {
+        "product_id": 3,
+        "key": "grid_disturbance",
+        "label": "Grid Disturbance",
+        "probability": 6.707580817841932e-20
+      },
+      {
+        "product_id": 5,
+        "key": "dc_bus_voltage_abnormality",
+        "label": "DC Bus Voltage Abnormality",
+        "probability": 4.222608792197183e-23
+      },
+      {
+        "product_id": 2,
+        "key": "grid_phase_disconnection",
+        "label": "Grid Phase Disconnection",
+        "probability": 1.356425328554152e-25
+      },
+      {
+        "product_id": 4,
+        "key": "harmonic_distortion",
+        "label": "Harmonic Distortion",
+        "probability": 3.8601707431144154e-35
+      },
+      {
+        "product_id": 6,
+        "key": "dc_bus_short_circuit",
+        "label": "DC Bus Short Circuit",
+        "probability": 1.3464471354779355e-42
+      },
+      {
+        "product_id": 7,
+        "key": "igbt_driver_fault",
+        "label": "IGBT / Driver Fault",
+        "probability": 3.7159736772084686e-62
+      }
+    ],
+    "taxonomy": "converteriq_product_8_including_healthy"
+  },
+  "signal_features": {
+    "rms": {
+      "phase_a": 1429.4260366988374,
+      "phase_b": 1402.7757251325463,
+      "phase_c": 1412.8715598996355
+    },
+    "phase_imbalance_percent": 1.0177630653473735,
+    "dominant_harmonics": [],
+    "thd_percent": null
+  },
+  "uncertainty": {
+    "low_confidence": false,
+    "close_top_classes": false,
+    "thresholds_validated_after_calibration": false
+  }
+}
