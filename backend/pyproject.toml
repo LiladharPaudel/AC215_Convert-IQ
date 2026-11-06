@@ -10,6 +10,7 @@ dependencies = [
     "python-multipart",
     "numpy",
     "pydantic",
+    "tensorflow>=2.16,<3",
     # RAG (milestone 2)
     "google-genai>=1.20",
     "chromadb>=1.0",

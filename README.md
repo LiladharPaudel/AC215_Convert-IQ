@@ -195,3 +195,7 @@ keep the return type, and nothing else changes.
 4. User-ready interface + screening, photo ingestion — Nov 22
 5. Deployment-ready, no bugs — Dec 1
 6. Kubernetes deployment + showcase — Dec 10
+
+## Deployment
+
+See [README_DEPLOY.md](README_DEPLOY.md) for Cloud Run deployment steps, IAM setup, and redeploy instructions.
