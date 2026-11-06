@@ -1,0 +1,5 @@
+[core]
+    autostage = true
+    remote = gcs
+['remote "gcs"']
+    url = gs://omega-scope-507518-s3-convert-iq/dvc

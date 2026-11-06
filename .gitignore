@@ -1,8 +1,3 @@
-ml/data/
-ml/data/*.json
-ml/data/raw/*.json
-ml/data/raw_records/*.json
-ml/data/raw_episodes/*.json
 
 .DS_Store
 
@@ -20,12 +15,10 @@ secrets/*
 !secrets/.gitkeep
 backend/rag_data/outputs/*.jsonl
 
-# keep the trained model + scale (small) even though ml/data/ is ignored
-!ml/data/
-ml/data/*
-!ml/data/processed/
-ml/data/processed/*
-!ml/data/processed/channel_scale.npy
-!ml/data/processed/final_cnn_k5_alpha040.keras
-!ml/data/raw_episodes/
-!ml/data/raw_records/
+# ml data: raw file, arrays and model are tracked by DVC (dvc.yaml, *.dvc); keep pointers, ignore blobs
+ml/data/id_mea_2.json
+ml/data/processed/*.npy
+ml/data/processed/*.csv
+ml/data/processed/*.keras
+ml/data/processed/logs/
+ml/data/examples/

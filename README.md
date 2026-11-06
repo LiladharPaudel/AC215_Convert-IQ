@@ -172,6 +172,37 @@ chunking strategies, logs and the end-to-end example.
 - RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
 - Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
 
+## Data versioning (DVC + GCS)
+
+Raw data, processed arrays and the trained model are tracked with DVC; git holds only pointers
+(`ml/data/id_mea_2.json.dvc`, `dvc.lock`) and the remote is `gs://<bucket>/dvc`.
+
+| Artifact | How it is versioned |
+|---|---|
+| `ml/data/id_mea_2.json` (raw, 608 MB) | `dvc add`; pointer in git |
+| `ml/data/processed/*.npy`, manifests, `channel_scale.npy` | outputs of the `preprocess` stage in `dvc.yaml` |
+| `ml/data/processed/final_cnn_k5_alpha040.keras` | output of the `train` stage |
+| `preprocess_summary.json`, `baseline_results.json` | DVC metrics, kept in git (`cache: false`) |
+
+```bash
+# first time on a machine
+uv tool install "dvc[gs]" --python 3.11
+gcloud auth application-default login
+dvc pull                       # fetch raw data, arrays and model from GCS
+
+# work
+dvc repro                      # re-run only stages whose inputs changed (each stage is a docker compose job)
+dvc dag                        # preprocess -> baselines -> train
+dvc metrics show               # preprocess counts + baseline scores
+dvc push                       # upload new outputs after a run
+
+# a snapshot = a git commit; to reproduce one
+git checkout <commit> && dvc checkout
+```
+
+The backend never trains; it loads the DVC-tracked model (`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras.dvc`
+or the same object from the bucket at startup). Retraining is `dvc repro train`, then commit `dvc.lock` and `dvc push`.
+
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 
 The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in

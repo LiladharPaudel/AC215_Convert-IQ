@@ -1,0 +1,53 @@
+# ConverterIQ ML pipeline as DVC stages. Each stage runs the existing containerized
+# command, so `dvc repro` is the same code path as `run_pipeline.sh`, with caching:
+# a stage re-runs only when one of its deps changed.
+#
+#   dvc repro            run whatever is stale
+#   dvc dag              show the graph
+#   dvc push / dvc pull  sync raw data, arrays and the model with the GCS remote
+stages:
+  preprocess:
+    cmd: docker compose run --build --rm ml-preprocess
+    deps:
+      - ml/data/id_mea_2.json
+      - ml/src/preprocess.py
+      - ml/src/common.py
+    outs:
+      - ml/data/processed/X_train.npy
+      - ml/data/processed/y_train.npy
+      - ml/data/processed/X_val.npy
+      - ml/data/processed/y_val.npy
+      - ml/data/processed/X_test.npy
+      - ml/data/processed/y_test.npy
+      - ml/data/processed/channel_scale.npy
+      - ml/data/processed/split_manifest.csv
+      - ml/data/processed/model_manifest.csv
+    metrics:
+      - ml/data/processed/preprocess_summary.json:
+          cache: false
+
+  baselines:
+    cmd: docker compose run --rm ml-baselines
+    deps:
+      - ml/modeling/train_baselines.py
+      - ml/data/processed/X_train.npy
+      - ml/data/processed/y_train.npy
+      - ml/data/processed/X_val.npy
+      - ml/data/processed/y_val.npy
+      - ml/data/processed/X_test.npy
+      - ml/data/processed/y_test.npy
+    metrics:
+      - ml/modeling/baseline_results.json:
+          cache: false
+
+  train:
+    cmd: docker compose run --rm ml-train
+    deps:
+      - ml/modeling/train_final_cnn.py
+      - ml/data/processed/X_train.npy
+      - ml/data/processed/y_train.npy
+      - ml/data/processed/X_val.npy
+      - ml/data/processed/y_val.npy
+      - ml/data/processed/channel_scale.npy
+    outs:
+      - ml/data/processed/final_cnn_k5_alpha040.keras
