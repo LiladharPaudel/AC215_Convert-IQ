@@ -44,6 +44,25 @@ per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
 `reports/` and the mock-up.
 
 
+## Changes since Milestone 2
+
+Everything below is new or changed on the `milestone3` branch relative to the graded `milestone2` commit.
+Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pending** = not yet started.
+
+| Area | Change | Where | Status |
+|---|---|---|---|
+| Data versioning | DVC with a GCS remote (`gs://omega-scope-507518-s3-convert-iq`): raw data, processed arrays and the trained model tracked by DVC; git holds pointers and `dvc.lock`; `dvc.yaml` stages preprocess → baselines / train → evaluate; `dvc metrics show` reads preprocessing counts, baseline scores and test metrics | `dvc.yaml`, `dvc.lock`, `ml/data/id_mea_2.json.dvc`, `setup_dvc.sh`, README "Data versioning" | done |
+| Model evaluation | New `evaluate.py` stage: held-out test metrics (accuracy, balanced accuracy, macro-F1, NLL, ECE) for raw and temperature-scaled probabilities; reproduces the notebook exactly (macro-F1 0.657, ECE 0.056 → 0.053 at T = 1.1395) | `ml/modeling/evaluate.py`, `ml/data/processed/test_metrics.json`, compose service `ml-evaluate` | done |
+| Model calibration + mapping | Temperature scaling fit on validation; 48 fault codes → 8 product categories with tests; reliability diagrams; OOD study (MSP vs energy on simulated sensor dropout) | `ml/modeling/inference.py`, `fault_mapping.{py,json}`, `ml/ms3/`, `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md` | done |
+| Serverless training | Vertex AI Custom Job runs the `ml` image from Artifact Registry with data in GCS; one successful run (`9125539218792120320`) | `ml/vertex/train_job.yaml`, `ml/vertex/submit_train_job.sh`, `docs/ms3/vertex-job*.{png,yaml}` | done |
+| ML workflow | Vertex AI Pipeline (KFP v2): preprocess → baselines, preprocess → train → evaluate; 4/4 steps succeeded (`convert-iq-training-20261106213559`) | `ml/pipeline/pipeline.py`, `pipeline.json`, `run_pipeline_vertex.sh`, `docs/ms3/vertex-pipeline.png` | done |
+| Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring" | code done; dashboard pending Cloud Run |
+| Experiment tracking | W&B logging in the training scripts; one logged run on Vertex | `ml/modeling/train_final_cnn.py`, `train_baselines.py`, `docs/ms3/wandb-run.png` | pending |
+| Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/main.py`, `backend/app/model.py`, frontend components, `backend/app/rag/config.py` | in PR |
+| Serverless deployment | Backend on Cloud Run with model fetched from GCS at startup; deploy/redeploy script and docs | `deploy_backend_cloudrun.sh`, `README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | in PR |
+| API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
+| Repo hygiene | `.gitattributes` line-ending normalisation; `ml/.gcloudignore` for small Cloud Build uploads; `main` fast-forwarded to the MS2 graded state; `milestone3` integration branch | root, `ml/` | done |
+
 ## Run it locally
 
 Backend (Python 3.11+):
