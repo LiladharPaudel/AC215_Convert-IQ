@@ -233,6 +233,30 @@ or Vertex AI → Training → Custom jobs in the console. Promote a cloud-traine
 
 First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described in `docs/ms3/vertex-job-9125539218792120320.yaml`.
 
+## ML workflow: Vertex AI Pipelines
+
+`ml/pipeline/pipeline.py` defines a Kubeflow (KFP v2) pipeline with three container components,
+each running the `ml` image with the same command as the local compose job:
+
+```
+preprocess  (raw JSON -> split -> tensors)  ──►  baselines  (tree + forest -> baseline_results.json)
+                                            └──►  train_cnn  (1D CNN -> final_cnn_k5_alpha040.keras)
+```
+
+```bash
+bash ml/pipeline/run_pipeline_vertex.sh --epochs 3    # quick end-to-end run
+bash ml/pipeline/run_pipeline_vertex.sh               # full 70-epoch run
+python ml/pipeline/pipeline.py                        # compile only -> ml/pipeline/pipeline.json
+```
+
+The script uploads the raw file to `gs://omega-scope-507518-s3-convert-iq/vertex/` if missing, compiles the
+pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform`. Components read and write under
+`/gcs/<bucket>/vertex/` (mounted by Vertex), so outputs land in the bucket; pipeline metadata goes to
+`gs://<bucket>/pipeline-root`. Caching is off so every run re-executes all steps. Monitor in the console:
+Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/offline version of the same graph.
+
+First run: `convert-iq-training-20261106205732`, 3 epochs, all three steps `SUCCEEDED`.
+
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 
 The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in
