@@ -182,7 +182,7 @@ Raw data, processed arrays and the trained model are tracked with DVC; git holds
 | `ml/data/id_mea_2.json` (raw, 608 MB) | `dvc add`; pointer in git |
 | `ml/data/processed/*.npy`, manifests, `channel_scale.npy` | outputs of the `preprocess` stage in `dvc.yaml` |
 | `ml/data/processed/final_cnn_k5_alpha040.keras` | output of the `train` stage |
-| `preprocess_summary.json`, `baseline_results.json` | DVC metrics, kept in git (`cache: false`) |
+| `preprocess_summary.json`, `baseline_results.json`, `test_metrics.json` | DVC metrics, kept in git (`cache: false`) |
 
 ```bash
 # first time on a machine
@@ -192,7 +192,7 @@ dvc pull                       # fetch raw data, arrays and model from GCS
 
 # work
 dvc repro                      # re-run only stages whose inputs changed (each stage is a docker compose job)
-dvc dag                        # preprocess -> baselines -> train
+dvc dag                        # preprocess -> baselines, preprocess -> train -> evaluate
 dvc metrics show               # preprocess counts + baseline scores
 dvc push                       # upload new outputs after a run
 
@@ -235,12 +235,12 @@ First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described
 
 ## ML workflow: Vertex AI Pipelines
 
-`ml/pipeline/pipeline.py` defines a Kubeflow (KFP v2) pipeline with three container components,
+`ml/pipeline/pipeline.py` defines a Kubeflow (KFP v2) pipeline with four container components,
 each running the `ml` image with the same command as the local compose job:
 
 ```
 preprocess  (raw JSON -> split -> tensors)  ──►  baselines  (tree + forest -> baseline_results.json)
-                                            └──►  train_cnn  (1D CNN -> final_cnn_k5_alpha040.keras)
+                                            └──►  train_cnn  (1D CNN -> final_cnn_k5_alpha040.keras)  ──►  evaluate  (test metrics, raw + T=1.14)
 ```
 
 ```bash

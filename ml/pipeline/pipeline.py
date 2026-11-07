@@ -1,4 +1,4 @@
-"""Vertex AI Pipeline for ConverterIQ: preprocess -> baselines, preprocess -> train.
+"""Vertex AI Pipeline for ConverterIQ: preprocess -> baselines, preprocess -> train -> evaluate.
 
 Each component runs the ml image from Artifact Registry with the same command as the
 local docker-compose job, so the pipeline and `docker compose run ml-*` execute identical
@@ -43,8 +43,15 @@ def train_cnn(data_dir: str, epochs: int):
                              args=["--data-dir", f"{data_dir}/processed", "--epochs", epochs])
 
 
-@dsl.pipeline(name="convert-iq-training", description="ConverterIQ: preprocess, baselines, 1D CNN training")
-def convert_iq_pipeline(data_dir: str = DATA_DIR, epochs: int = 70):
+@dsl.container_component
+def evaluate(data_dir: str, temperature: float):
+    """Held-out test metrics for the trained CNN (raw and temperature-scaled); writes test_metrics.json."""
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "modeling/evaluate.py"],
+                             args=["--data-dir", f"{data_dir}/processed", "--temperature", temperature])
+
+
+@dsl.pipeline(name="convert-iq-training", description="ConverterIQ: preprocess, baselines, 1D CNN training, evaluation")
+def convert_iq_pipeline(data_dir: str = DATA_DIR, epochs: int = 70, temperature: float = 1.1395):
     pre = preprocess(data_dir=data_dir)
     pre.set_env_variable("ML_DATA_DIR", DATA_DIR).set_cpu_limit("8").set_memory_limit("30G")  # env values must be literals
 
@@ -53,6 +60,9 @@ def convert_iq_pipeline(data_dir: str = DATA_DIR, epochs: int = 70):
 
     train = train_cnn(data_dir=data_dir, epochs=epochs).after(pre)
     train.set_env_variable("PYTHONUNBUFFERED", "1").set_cpu_limit("8").set_memory_limit("30G")
+
+    ev = evaluate(data_dir=data_dir, temperature=temperature).after(train)
+    ev.set_cpu_limit("4").set_memory_limit("16G")
 
 
 def main():
@@ -68,12 +78,12 @@ def main():
     if a.submit:
         from google.cloud import aiplatform
 
-        aiplatform.init(project=PROJECT, location=REGION, staging_bucket=f"gs://{BUCKET}", output_artifacts_gcs_dir=PIPELINE_ROOT)
+        aiplatform.init(project=PROJECT, location=REGION, staging_bucket=f"gs://{BUCKET}")
         job = aiplatform.PipelineJob(
             display_name="convert-iq-training",
             template_path=a.out,
             pipeline_root=PIPELINE_ROOT,
-            parameter_values={"data_dir": DATA_DIR, "epochs": a.epochs},
+            parameter_values={"data_dir": DATA_DIR, "epochs": a.epochs, "temperature": 1.1395},
             enable_caching=False,
         )
         job.submit(service_account=SERVICE_ACCOUNT)

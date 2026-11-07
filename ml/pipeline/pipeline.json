@@ -10,6 +10,19 @@
         }
       }
     },
+    "comp-evaluate": {
+      "executorLabel": "exec-evaluate",
+      "inputDefinitions": {
+        "parameters": {
+          "data_dir": {
+            "parameterType": "STRING"
+          },
+          "temperature": {
+            "parameterType": "NUMBER_DOUBLE"
+          }
+        }
+      }
+    },
     "comp-preprocess": {
       "executorLabel": "exec-preprocess",
       "inputDefinitions": {
@@ -57,6 +70,27 @@
           }
         }
       },
+      "exec-evaluate": {
+        "container": {
+          "args": [
+            "--data-dir",
+            "{{$.inputs.parameters['data_dir']}}/processed",
+            "--temperature",
+            "{{$.inputs.parameters['temperature']}}"
+          ],
+          "command": [
+            "python",
+            "modeling/evaluate.py"
+          ],
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 4.0,
+            "memoryLimit": 16.0,
+            "resourceCpuLimit": "4",
+            "resourceMemoryLimit": "16G"
+          }
+        }
+      },
       "exec-preprocess": {
         "container": {
           "args": [
@@ -74,7 +108,13 @@
               "value": "/gcs/omega-scope-507518-s3-convert-iq/vertex"
             }
           ],
-          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest"
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 8.0,
+            "memoryLimit": 30.0,
+            "resourceCpuLimit": "8",
+            "resourceMemoryLimit": "30G"
+          }
         }
       },
       "exec-train-cnn": {
@@ -107,7 +147,7 @@
     }
   },
   "pipelineInfo": {
-    "description": "ConverterIQ: preprocess, baselines, 1D CNN training",
+    "description": "ConverterIQ: preprocess, baselines, 1D CNN training, evaluation",
     "name": "convert-iq-training"
   },
   "root": {
@@ -132,6 +172,30 @@
           },
           "taskInfo": {
             "name": "baselines"
+          }
+        },
+        "evaluate": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-evaluate"
+          },
+          "dependentTasks": [
+            "train-cnn"
+          ],
+          "inputs": {
+            "parameters": {
+              "data_dir": {
+                "componentInputParameter": "data_dir"
+              },
+              "temperature": {
+                "componentInputParameter": "temperature"
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "evaluate"
           }
         },
         "preprocess": {
@@ -189,6 +253,11 @@
           "defaultValue": 70.0,
           "isOptional": true,
           "parameterType": "NUMBER_INTEGER"
+        },
+        "temperature": {
+          "defaultValue": 1.1395,
+          "isOptional": true,
+          "parameterType": "NUMBER_DOUBLE"
         }
       }
     }

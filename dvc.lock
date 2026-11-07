@@ -152,3 +152,37 @@ stages:
       md5: 582389c07f2c9cb0d450f0ff12f00b9e
       size: 2667830
       isexec: true
+  evaluate:
+    cmd: docker compose run --rm ml-evaluate
+    deps:
+    - path: ml/data/processed/X_test.npy
+      hash: md5
+      md5: c39fc009f90ed00af501b9ef0df0cea9
+      size: 13833488
+      isexec: true
+    - path: ml/data/processed/channel_scale.npy
+      hash: md5
+      md5: 37d72b55f1a87d684be259b2df8486de
+      size: 140
+      isexec: true
+    - path: ml/data/processed/final_cnn_k5_alpha040.keras
+      hash: md5
+      md5: 582389c07f2c9cb0d450f0ff12f00b9e
+      size: 2667830
+      isexec: true
+    - path: ml/data/processed/y_test.npy
+      hash: md5
+      md5: 97959fbebe943022c0f14d4e9a800639
+      size: 230684
+      isexec: true
+    - path: ml/modeling/evaluate.py
+      hash: md5
+      md5: 0e5b8763b5c70a152e4638a8fd72a3bc
+      size: 3663
+      isexec: true
+    outs:
+    - path: ml/data/processed/test_metrics.json
+      hash: md5
+      md5: 87f5b9bddc5142e1e5d19c5c5cad1826
+      size: 611
+      isexec: true

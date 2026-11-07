@@ -51,3 +51,15 @@ stages:
       - ml/data/processed/channel_scale.npy
     outs:
       - ml/data/processed/final_cnn_k5_alpha040.keras
+
+  evaluate:
+    cmd: docker compose run --rm ml-evaluate
+    deps:
+      - ml/modeling/evaluate.py
+      - ml/data/processed/final_cnn_k5_alpha040.keras
+      - ml/data/processed/channel_scale.npy
+      - ml/data/processed/X_test.npy
+      - ml/data/processed/y_test.npy
+    metrics:
+      - ml/data/processed/test_metrics.json:
+          cache: false
