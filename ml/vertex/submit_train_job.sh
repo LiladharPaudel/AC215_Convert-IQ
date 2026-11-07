@@ -36,7 +36,7 @@ gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" 
 
 say "5/5 submit custom job (epochs=$EPOCHS)"
 CFG=$(mktemp --suffix=.yaml)
-sed "s/- \"70\"/- \"$EPOCHS\"/" ml/vertex/train_job.yaml > "$CFG"
+sed "s/--epochs 70/--epochs $EPOCHS/" ml/vertex/train_job.yaml > "$CFG"
 STAMP=$(date +%Y%m%d-%H%M%S)
 gcloud ai custom-jobs create --region="$REGION" --display-name="convert-iq-cnn-train-$STAMP" --config="$CFG"
 echo

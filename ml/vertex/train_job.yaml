@@ -1,5 +1,6 @@
 # Vertex AI Custom Job: train the final 1D CNN in the cloud using the ml image.
 # Data is read from and the model written to the project bucket, mounted by Vertex at /gcs/<bucket>/.
+# The W&B API key is fetched from Secret Manager at startup (never stored in git or in this file).
 # Submit with:  bash ml/vertex/submit_train_job.sh            (full run, 70 epochs)
 #               bash ml/vertex/submit_train_job.sh --epochs 3 (plumbing run, ~10 min)
 workerPoolSpecs:
@@ -8,18 +9,22 @@ workerPoolSpecs:
     replicaCount: 1
     containerSpec:
       imageUri: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest
-      command: ["python", "modeling/train_final_cnn.py"]
+      command: ["sh", "-c"]
       args:
-        - "--data-dir"
-        - "/gcs/omega-scope-507518-s3-convert-iq/vertex/processed"
-        - "--epochs"
-        - "70"
+        - >-
+          export WANDB_API_KEY="$(python -m src.secret $WANDB_SECRET)" &&
+          python modeling/train_final_cnn.py
+          --data-dir /gcs/omega-scope-507518-s3-convert-iq/vertex/processed
+          --epochs 70
       env:
         - name: PYTHONUNBUFFERED
           value: "1"
-        # W&B: uncomment once train_final_cnn.py is instrumented; store the key in Secret Manager, not here
-        # - name: WANDB_API_KEY
-        #   value: "projects/omega-scope-507518-s3/secrets/wandb-api-key/versions/latest"
-        # - name: WANDB_PROJECT
-        #   value: "convert-iq"
+        - name: WANDB_SECRET
+          value: projects/omega-scope-507518-s3/secrets/wandb-api-key/versions/latest
+        - name: WANDB_PROJECT
+          value: convert-iq
+        - name: WANDB_ENTITY
+          value: chingc28-harvard-university
+        - name: WANDB_RUN_GROUP
+          value: vertex
 serviceAccount: 201684242028-compute@developer.gserviceaccount.com
