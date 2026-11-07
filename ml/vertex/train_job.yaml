@@ -22,7 +22,7 @@ workerPoolSpecs:
         - name: WANDB_SECRET
           value: projects/omega-scope-507518-s3/secrets/wandb-api-key/versions/latest
         - name: WANDB_PROJECT
-          value: convert-iq
+          value: converter-iq
         - name: WANDB_ENTITY
           value: chingc28-harvard-university
         - name: WANDB_RUN_GROUP
