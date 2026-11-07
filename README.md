@@ -257,6 +257,40 @@ Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/of
 
 First run: `convert-iq-training-20261106205732`, 3 epochs, all three steps `SUCCEEDED`.
 
+## Production monitoring
+
+The API emits **structured JSON logs** (one object per line on stdout) via `backend/app/observability.py`.
+On Cloud Run, stdout is collected by Cloud Logging and each JSON key becomes a queryable field; locally
+the same lines appear in `docker compose logs api`.
+
+| Event | Fields | When |
+|---|---|---|
+| `request` | method, path, status, latency_ms, request_id | every request except `/api/health` |
+| `predict` | label, confidence, healthy, first_fault_cycle, n_cycles, in_distribution, inference_ms, model_version, filename | each `/api/predict` |
+| `explain` | label, confidence, k, n_passages, best_distance, generation_model, latency_ms, answer_chars | each `/api/rag/explain` |
+| `explain_error` | label, error | Vertex/Chroma failures (severity ERROR) |
+| `error` | method, path, stack_trace | unhandled exceptions (severity ERROR); client gets 500 + request_id |
+
+Every line carries `request_id` (from `X-Request-ID` or generated, echoed in the response header), `service`,
+`revision`, and on Cloud Run `logging.googleapis.com/trace`, so one request's lines group together.
+
+**Where to look.** Cloud Logging → Logs Explorer, resource *Cloud Run Revision*, service `converter-iq-api`:
+
+```
+jsonPayload.event="predict"                        # every diagnosis with its verdict and confidence
+jsonPayload.event="request" AND jsonPayload.latency_ms > 2000
+severity>=ERROR
+jsonPayload.event="explain" AND jsonPayload.best_distance > 0.4   # weak retrieval
+```
+
+**Metrics and dashboard.** Two log-based metrics (`api_request_latency_ms` as a distribution on
+`jsonPayload.latency_ms`, `api_errors` counting `severity>=ERROR`) feed a Cloud Monitoring dashboard
+with p50/p95 latency, request rate by path, error count, and the distribution of `confidence` on
+`predict` events (a drift signal: if calibrated confidence shifts, inputs have changed). Dashboard JSON:
+`docs/ms3/monitoring-dashboard.json`; screenshot: `docs/ms3/monitoring-dashboard.png`.
+
+Locally: `docker compose logs -f api | grep '"event": "predict"'`.
+
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 
 The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in

@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import features as F
 from .model import CLASSES, MODEL_VERSION, classify, in_distribution
+from .observability import install_observability, log_event
 from .parsing import ParseError, parse_episode
 from .schemas import (CycleResult, EpisodeInfo, ExplainRequest, ExplainResponse, ModelCard,
                       Passage, PredictResponse, RagStatus, Verdict)
@@ -22,6 +23,7 @@ app.add_middleware(
 )
 
 MAX_UPLOAD_MB = 60
+install_observability(app)
 
 
 @app.get("/api/health")
@@ -69,10 +71,15 @@ async def predict(file: UploadFile = File(...)):
             )
         )
     ms = (time.perf_counter() - t0) * 1000
+    verdict = _aggregate(preds)
+    log_event("predict", label=verdict.label, confidence=verdict.confidence, healthy=verdict.healthy,
+              first_fault_cycle=verdict.first_fault_cycle, n_cycles=len(episode),
+              in_distribution=in_distribution(episode), inference_ms=round(ms, 2),
+              model_version=MODEL_VERSION, filename=file.filename or "upload")
 
     return PredictResponse(
         episode=EpisodeInfo(filename=file.filename or "upload", n_cycles=len(episode)),
-        verdict=_aggregate(preds),
+        verdict=verdict,
         cycles=cycles,
         waveform=np.round(episode, 2).tolist(),
         in_distribution=in_distribution(episode),
@@ -119,12 +126,17 @@ def rag_explain(req: ExplainRequest):
     try:
         text, hits = answer(req.question, k=req.k, context=context)
     except Exception as e:  # Vertex quota, auth, network
+        log_event("explain_error", level=40, label=req.verdict.label, error=f"{type(e).__name__}: {e}")
         raise HTTPException(502, f"The assistant could not answer: {type(e).__name__}: {e}") from e
+    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+    log_event("explain", label=req.verdict.label, confidence=req.verdict.confidence, k=req.k,
+              n_passages=len(hits), best_distance=min((h["distance"] for h in hits), default=None),
+              generation_model=GENERATIVE_MODEL, latency_ms=latency_ms, answer_chars=len(text))
     return ExplainResponse(
         answer=text,
         passages=[Passage(**h) for h in hits],
         model=GENERATIVE_MODEL,
-        latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+        latency_ms=latency_ms,
     )
 
 
