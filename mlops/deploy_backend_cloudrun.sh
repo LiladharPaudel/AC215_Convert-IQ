@@ -23,8 +23,9 @@ DVC_REMOTE=gs://omega-scope-507518-s3-convert-iq/dvc
 MODEL_REL=ml/data/processed/final_cnn_k5_alpha040.keras
 SCALE_REL=ml/data/processed/channel_scale.npy
 TEMP_REL=ml/results/ms3/calibration_logits/temperature.json
+EMBEDDINGS_REL=backend/rag_data/outputs/embeddings-recursive-split.jsonl   # git-ignored, baked into the image
 
-BACKEND=cnn
+BACKEND=""
 BUILDER=cloud
 SKIP_BUILD=0
 TAG=""
@@ -34,10 +35,19 @@ while [ $# -gt 0 ]; do
     --local)      BUILDER=local; shift;;
     --skip-build) SKIP_BUILD=1; shift;;
     --tag)        TAG="$2"; shift 2;;
-    -h|--help)    sed -n '2,14p' "$0"; exit 0;;
+    -h|--help)    sed -n '2,12p' "$0"; exit 0;;
     *) echo "unknown arg: $1" >&2; exit 1;;
   esac
 done
+# An existing image already has a backend: its tag (<backend>-<sha>) decides, unless --backend agrees.
+TAG_BACKEND=""
+if [ "$SKIP_BUILD" = 1 ]; then
+  case "$TAG" in rules-*) TAG_BACKEND=rules;; cnn-*) TAG_BACKEND=cnn;; esac
+fi
+if [ -n "$BACKEND" ] && [ -n "$TAG_BACKEND" ] && [ "$BACKEND" != "$TAG_BACKEND" ]; then
+  echo "--backend $BACKEND does not match image tag $TAG" >&2; exit 1
+fi
+BACKEND=${BACKEND:-${TAG_BACKEND:-cnn}}
 case "$BACKEND" in cnn|rules) ;; *) echo "--backend must be cnn or rules" >&2; exit 1;; esac
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
@@ -52,31 +62,26 @@ command -v gcloud >/dev/null || die "gcloud not found"
 GIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo nogit)
 [ -n "$(git status --porcelain 2>/dev/null)" ] && GIT_SHA="${GIT_SHA}-dirty"
 
-# Does the backend code already contain the CNN loader (MODEL_BACKEND switch)? Until it does, the
-# service keeps answering with the rule-based model, so report that honestly in MODEL_VERSION.
-CODE_HAS_CNN=0
-grep -rqs "MODEL_BACKEND" backend/app --include='*.py' && CODE_HAS_CNN=1
-
 MODEL_MD5=""
+MODEL_VERSION="rules-v0"
 if [ "$BACKEND" = cnn ]; then
   MODEL_MD5=$(lock_md5 "$MODEL_REL"); SCALE_MD5=$(lock_md5 "$SCALE_REL")
   [ -n "$MODEL_MD5" ] && [ -n "$SCALE_MD5" ] || die "could not read model md5s from dvc.lock"
-fi
-
-if [ "$BACKEND" = cnn ] && [ "$CODE_HAS_CNN" = 1 ]; then
-  MODEL_VERSION="cnn-k5-a040-T1.14-${MODEL_MD5:0:8}"
-else
-  MODEL_VERSION="rules-v0"
+  [ -f "$TEMP_REL" ] || die "$TEMP_REL missing"
+  TEMPERATURE=$(sed -n 's/^ *"temperature": *\([0-9.]*\).*/\1/p' "$TEMP_REL" | head -n 1)
+  [ -n "$TEMPERATURE" ] || die "could not read the temperature from $TEMP_REL"
+  MODEL_VERSION="cnn-k5-a040-T$(printf '%.2f' "$TEMPERATURE")-${MODEL_MD5:0:8}"
 fi
 [ -z "$TAG" ] && TAG="${BACKEND}-${GIT_SHA}"
 
 say "0/5 project $PROJECT, region $REGION, service $SERVICE, backend=$BACKEND, tag=$TAG"
-if [ "$BACKEND" = cnn ] && [ "$CODE_HAS_CNN" = 0 ]; then
-  warn "backend/app has no MODEL_BACKEND loader yet: the image carries the CNN and TensorFlow,"
-  warn "but /api/predict keeps serving the rule-based model (MODEL_VERSION=rules-v0) until it lands."
-fi
 
 if [ "$SKIP_BUILD" = 0 ]; then
+  # Checked before anything changes in GCP. The file is git-ignored, so a fresh clone does not have it,
+  # and without it the image would build fine with the assistant silently disabled.
+  [ -s "$EMBEDDINGS_REL" ] || die "$EMBEDDINGS_REL missing: run 'docker compose run --rm rag-index' first"
+  EMBEDDINGS_MD5=$(md5_of "$EMBEDDINGS_REL")
+
   say "1/5 enable APIs + Artifact Registry repo"
   gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
     --project "$PROJECT" --quiet
@@ -115,7 +120,6 @@ if [ "$SKIP_BUILD" = 0 ]; then
       [ "$(md5_of "$f")" = "$(lock_md5 "$f")" ] || die "$f does not match dvc.lock"
       echo "    ok  $f  md5 $(lock_md5 "$f")"
     done
-    [ -f "$TEMP_REL" ] || die "$TEMP_REL missing"
   else
     echo "    skipped (rules backend)"
   fi
@@ -136,7 +140,7 @@ if [ "$SKIP_BUILD" = 0 ]; then
   : > "$CTX/.gcloudignore"                                # upload the staged context as is
   cat > "$CTX/BUILD_INFO.json" <<EOF
 {"git_commit": "$GIT_SHA", "image_tag": "$TAG", "backend": "$BACKEND", "model_version": "$MODEL_VERSION",
- "model_md5": "${MODEL_MD5}", "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+ "model_md5": "${MODEL_MD5}", "rag_embeddings_md5": "${EMBEDDINGS_MD5}", "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 EOF
   du -sh "$CTX" | sed 's/^/    /'
 
@@ -171,5 +175,5 @@ URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$RE
 echo
 echo "Live URL:  $URL"
 echo "Docs:      $URL/docs"
-echo "Smoke:     bash mlops/smoke_test.sh $URL"
+echo "Smoke:     bash mlops/smoke_test.sh $URL --backend $BACKEND"
 echo "Logs:      gcloud logging read 'resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND jsonPayload.event=\"predict\"' --project $PROJECT --limit 5"

@@ -1,14 +1,14 @@
 # Deploying the ConverterIQ backend to Cloud Run
 
-Everything for the serverless deployment lives in `mlops/`. Nothing here changes the backend code,
-the local `docker compose` stack (which still builds `backend/Dockerfile`) or the ML pipeline.
+The serverless deployment files live in `mlops/`; the backend's startup model loader is `backend/app/serving.py`.
+The local `docker compose` stack still builds `backend/Dockerfile` and serves the rules backend by default.
 
 | File | What it does |
 |---|---|
 | `deploy_backend_cloudrun.sh` | One command for the first deploy and every redeploy: fetch model from DVC → stage build context → build + push image → `gcloud run deploy` |
 | `Dockerfile.cloudrun` | Cloud Run image: backend deps from `backend/uv.lock`, plus TensorFlow/Keras pinned to `ml/uv.lock` (2.21.0 / 3.15.1), Wenwen's inference modules and the DVC model baked in |
 | `cloudbuild.yaml` | Cloud Build recipe used by the script (no local Docker needed) |
-| `smoke_test.sh` | `curl` health, model card and one prediction against the live URL; saves `docs/ms3/cloud-run-curl.txt` |
+| `smoke_test.sh` | Checks health, model card, RAG index and one prediction against the live URL; exits non-zero on any failure or on the wrong backend; saves `docs/ms3/cloud-run-curl.txt` on a pass |
 
 | Setting | Value |
 |---|---|
@@ -47,6 +47,10 @@ The RAG index is baked into the image: at build time the precomputed embeddings
 embeddings and answers still come from Vertex AI, so the script grants the runtime service account
 `roles/aiplatform.user`; if that grant fails the assistant returns 502 and `/api/predict` is unaffected.
 
+The embeddings file is git-ignored, so a fresh clone does not have it. The deploy script stops before changing
+anything in GCP if it is missing (create it with `docker compose run --rm rag-index`) and records its md5 in
+`BUILD_INFO.json`, because git does not version it.
+
 ## Commands
 
 Once per machine:
@@ -64,7 +68,7 @@ Deploy / redeploy (from the repo root, Git Bash on Windows):
 bash mlops/deploy_backend_cloudrun.sh --backend rules   # fastest path to a live URL (no TensorFlow, no model)
 bash mlops/deploy_backend_cloudrun.sh                   # CNN-backed image (default)
 bash mlops/deploy_backend_cloudrun.sh --local           # build with local Docker Desktop instead of Cloud Build
-bash mlops/deploy_backend_cloudrun.sh --skip-build --tag cnn-<sha>   # redeploy an existing image, env change only
+bash mlops/deploy_backend_cloudrun.sh --skip-build --tag cnn-<sha>   # redeploy an existing image; the tag sets the backend
 ```
 
 Confirm which model answered: `curl $URL/api/health` returns `model_backend` and `model_version`.
@@ -72,7 +76,8 @@ Confirm which model answered: `curl $URL/api/health` returns `model_backend` and
 Check it:
 
 ```bash
-bash mlops/smoke_test.sh                        # looks up the URL, writes docs/ms3/cloud-run-curl.txt
+bash mlops/smoke_test.sh                        # looks up the URL, expects the CNN, fails on a fallback to rules
+bash mlops/smoke_test.sh --backend rules        # after a --backend rules deploy
 gcloud run services describe converter-iq-api --region us-central1 --format='value(status.url)'
 gcloud run revisions list --service converter-iq-api --region us-central1
 ```
