@@ -1,0 +1,56 @@
+# ConverterIQ backend image for Cloud Run.
+#
+# Built by mlops/deploy_backend_cloudrun.sh from a staged context (mlops/.build/), never by hand:
+#   backend/      pyproject.toml, uv.lock, app/, rag_data/, sample_data/   (copied from ../backend)
+#   ml_modeling/  inference.py, fault_mapping.py, fault_mapping.json       (Wenwen's calibrated inference, from ../ml/modeling)
+#   model/        final_cnn_k5_alpha040.keras, channel_scale.npy           (from DVC: dvc pull, verified against dvc.lock)
+#                 temperature.json                                          (from ml/results/ms3/calibration_logits)
+#   BUILD_INFO.json  git commit, model md5s, build time
+#
+# The local docker-compose stack keeps using backend/Dockerfile; this file does not replace it.
+FROM python:3.11-slim
+
+ARG WITH_CNN=1
+# Same TensorFlow / Keras as ml/uv.lock, so the saved .keras file loads exactly as it was trained.
+ARG TF_VERSION=2.21.0
+ARG KERAS_VERSION=3.15.1
+
+WORKDIR /srv
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv
+
+# Backend dependencies from the backend's own lock file (unchanged).
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev
+
+# CNN runtime on top, pinned to the training versions. Skipped for a rules-only image.
+RUN if [ "$WITH_CNN" = "1" ]; then \
+      uv pip install --python /srv/.venv/bin/python --no-cache \
+        "tensorflow-cpu==${TF_VERSION}" "keras==${KERAS_VERSION}"; \
+    fi
+
+COPY backend/app/ app/
+COPY backend/rag_data/ rag_data/
+COPY backend/sample_data/ sample_data/
+COPY ml_modeling/ /srv/ml_modeling/
+COPY model/ /srv/model/
+COPY BUILD_INFO.json /srv/BUILD_INFO.json
+
+# MODEL_BACKEND and MODEL_VERSION are set per deploy with `gcloud run deploy --set-env-vars`.
+# The paths below are where the startup loader finds the artifacts; ml_modeling is on PYTHONPATH
+# so `from inference import ...` / `from fault_mapping import ...` resolve to Wenwen's modules.
+ENV PATH="/srv/.venv/bin:$PATH" \
+    PYTHONPATH="/srv/ml_modeling" \
+    PYTHONUNBUFFERED=1 \
+    RAG_DATA_DIR=/srv/rag_data \
+    MODEL_DIR=/srv/model \
+    MODEL_PATH=/srv/model/final_cnn_k5_alpha040.keras \
+    SCALE_PATH=/srv/model/channel_scale.npy \
+    TEMPERATURE_PATH=/srv/model/temperature.json \
+    MAPPING_PATH=/srv/ml_modeling/fault_mapping.json \
+    TF_CPP_MIN_LOG_LEVEL=2
+
+# Cloud Run injects PORT (8080); default to 8080 when run locally with `docker run -p 8080:8080`.
+EXPOSE 8080
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

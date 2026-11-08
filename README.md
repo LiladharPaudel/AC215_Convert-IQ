@@ -34,7 +34,7 @@ AC215_Convert-IQ/
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml
 ├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence
-├── mlops/              deployment work (Milestone 5)
+├── mlops/              Cloud Run deployment: deploy script, Dockerfile.cloudrun, cloudbuild.yaml (see mlops/README_DEPLOY.md)
 ├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-train
 └── pyproject.toml      root uv environment for the notebooks only
 ```
@@ -59,7 +59,7 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 | Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring" | code done; dashboard pending Cloud Run |
 | Experiment tracking | W&B logging in the training scripts; one logged run on Vertex | `ml/modeling/train_final_cnn.py`, `train_baselines.py`, `docs/ms3/wandb-run.png` | pending |
 | Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/main.py`, `backend/app/model.py`, frontend components, `backend/app/rag/config.py` | in PR |
-| Serverless deployment | Backend on Cloud Run with model fetched from GCS at startup; deploy/redeploy script and docs | `deploy_backend_cloudrun.sh`, `README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | in PR |
+| Serverless deployment | Backend on Cloud Run (`converter-iq-api`, us-central1); image built by Cloud Build with the model pulled from DVC at build time and verified against `dvc.lock`; one deploy/redeploy script; smoke test | `mlops/deploy_backend_cloudrun.sh`, `mlops/Dockerfile.cloudrun`, `mlops/cloudbuild.yaml`, `mlops/README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | in PR |
 | API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
 | Repo hygiene | `.gitattributes` line-ending normalisation; `ml/.gcloudignore` for small Cloud Build uploads; `main` fast-forwarded to the MS2 graded state; `milestone3` integration branch | root, `ml/` | done |
 
@@ -309,6 +309,37 @@ with p50/p95 latency, request rate by path, error count, and the distribution of
 `docs/ms3/monitoring-dashboard.json`; screenshot: `docs/ms3/monitoring-dashboard.png`.
 
 Locally: `docker compose logs -f api | grep '"event": "predict"'`.
+
+## Deployment: Cloud Run
+
+The backend runs on Cloud Run as service `converter-iq-api` in `us-central1`. Image:
+`us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend`. All deployment files live in
+`mlops/`; the local `docker compose` stack is unchanged. Full details: [`mlops/README_DEPLOY.md`](mlops/README_DEPLOY.md).
+
+**Live URL:** _added after the first deploy_
+
+The model is never trained or downloaded at runtime. At image build time the script runs
+`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`,
+checks both against `dvc.lock`, and bakes them into the image with the calibration temperature and
+`ml/modeling/{inference.py,fault_mapping.*}`. `dvc.lock` stays the single source of truth.
+
+```bash
+# once per machine
+gcloud auth login && gcloud auth application-default login
+gcloud config set project omega-scope-507518-s3
+
+# deploy or redeploy (repo root; Git Bash on Windows)
+bash mlops/deploy_backend_cloudrun.sh                    # CNN-backed image (default)
+bash mlops/deploy_backend_cloudrun.sh --backend rules    # rules-only, fastest path to a live URL
+bash mlops/deploy_backend_cloudrun.sh --local            # build with local Docker instead of Cloud Build
+bash mlops/deploy_backend_cloudrun.sh --skip-build --tag <tag>   # redeploy an existing image
+
+# verify (writes docs/ms3/cloud-run-curl.txt; screenshot: docs/ms3/cloud-run-curl.png)
+bash mlops/smoke_test.sh
+```
+
+Roll back: `gcloud run services update-traffic converter-iq-api --region us-central1 --to-revisions <REVISION>=100`.
+Logs: the structured events described under "Production monitoring" appear in Cloud Logging for this service.
 
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 
