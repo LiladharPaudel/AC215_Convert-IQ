@@ -34,14 +34,18 @@ If `dvc` is not installed it copies the *same* content-addressed objects from th
 
 To ship a retrained model: `dvc repro train` (or promote a Vertex run), commit `dvc.lock`, `dvc push`, then redeploy.
 
-## Chroma / RAG
+## Model backend and Chroma
 
-The RAG knowledge base is small (one collection, ~370 KB of precomputed embeddings in
-`backend/rag_data/outputs/`), and those files are copied into the image. The current backend talks to
-a Chroma *server*, which Cloud Run does not have, so on Cloud Run `/api/rag/status` reports
-`available: false` and the UI hides the assistant; `/api/predict` is unaffected. Plan for MS3: load the
-baked embeddings into an embedded Chroma (`PersistentClient`) at build time; that needs a small switch in
-`backend/app/rag/vectordb.py` and the runtime service account needs `roles/aiplatform.user` for Gemini.
+`backend/app/serving.py` loads the model once at startup. `MODEL_BACKEND=cnn` serves the calibrated CNN
+through Wenwen's `inference.py` / `fault_mapping.py`, unchanged; `MODEL_BACKEND=rules` (or unset, as in local
+`docker compose`) serves the rule-based model. If the CNN cannot load, the service falls back to rules, logs a
+WARNING `model_load` event and reports `model_backend="rules"`, `model_version="rules-v0"` in every response.
+
+The RAG index is baked into the image: at build time the precomputed embeddings
+(`backend/rag_data/outputs/embeddings-recursive-split.jsonl`, ~370 KB) are loaded into an embedded Chroma at
+`/srv/chroma` (`CHROMADB_PATH`). Without that variable the backend talks to the Chroma server as before. Query
+embeddings and answers still come from Vertex AI, so the script grants the runtime service account
+`roles/aiplatform.user`; if that grant fails the assistant returns 502 and `/api/predict` is unaffected.
 
 ## Commands
 
@@ -63,9 +67,7 @@ bash mlops/deploy_backend_cloudrun.sh --local           # build with local Docke
 bash mlops/deploy_backend_cloudrun.sh --skip-build --tag cnn-<sha>   # redeploy an existing image, env change only
 ```
 
-Until the backend's startup loader (`MODEL_BACKEND` switch) is merged, a `cnn` image still answers with
-the rule-based model; the script detects this and keeps `MODEL_VERSION=rules-v0` so the API never claims
-a model it is not running.
+Confirm which model answered: `curl $URL/api/health` returns `model_backend` and `model_version`.
 
 Check it:
 

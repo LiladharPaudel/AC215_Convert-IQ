@@ -49,7 +49,16 @@ ENV PATH="/srv/.venv/bin:$PATH" \
     SCALE_PATH=/srv/model/channel_scale.npy \
     TEMPERATURE_PATH=/srv/model/temperature.json \
     MAPPING_PATH=/srv/ml_modeling/fault_mapping.json \
+    CHROMADB_PATH=/srv/chroma \
+    ANONYMIZED_TELEMETRY=FALSE \
     TF_CPP_MIN_LOG_LEVEL=2
+
+# RAG index baked into the image: load the precomputed embeddings into an embedded Chroma at build
+# time (no Vertex call needed; only queries are embedded at runtime). Missing embeddings -> the
+# assistant reports unavailable and /api/predict is unaffected.
+RUN if [ -f rag_data/outputs/embeddings-recursive-split.jsonl ]; then \
+      python -c "from app.rag.vectordb import run_load; run_load('recursive-split')"; \
+    else echo "no embeddings file; RAG assistant disabled in this image"; fi
 
 # Cloud Run injects PORT (8080); default to 8080 when run locally with `docker run -p 8080:8080`.
 EXPOSE 8080

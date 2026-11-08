@@ -83,6 +83,12 @@ if [ "$SKIP_BUILD" = 0 ]; then
   gcloud artifacts repositories describe "$REPO" --location="$REGION" --project "$PROJECT" >/dev/null 2>&1 \
     || gcloud artifacts repositories create "$REPO" --repository-format=docker --location="$REGION" \
          --project "$PROJECT" --description="ConverterIQ images"
+  # The RAG assistant calls Gemini/embeddings on Vertex AI as the service's runtime account.
+  PNUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+  gcloud projects add-iam-policy-binding "$PROJECT" \
+    --member="serviceAccount:${PNUM}-compute@developer.gserviceaccount.com" \
+    --role=roles/aiplatform.user --condition=None --quiet >/dev/null \
+    || warn "could not grant roles/aiplatform.user to the runtime account; the assistant may return 502"
 
   say "2/5 model artifacts from DVC (one source of truth: dvc.lock)"
   if [ "$BACKEND" = cnn ]; then
