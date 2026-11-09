@@ -64,6 +64,17 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 | API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
 | Repo hygiene | `.gitattributes` line-ending normalisation; `ml/.gcloudignore` for small Cloud Build uploads; `main` fast-forwarded to the MS2 graded state; `milestone3` integration branch | root, `ml/` | done |
 
+## Milestone 3 guide
+
+| Rubric item | Where in this README |
+|---|---|
+| Reproduce training runs (experiment tracking, Vertex AI job config) | [Serverless training on Vertex AI](#serverless-training-on-vertex-ai) |
+| Deploy the service (Cloud Run config and commands) | [Deployment: Cloud Run](#deployment-cloud-run) |
+| Run the ML pipeline | [ML workflow: Vertex AI Pipelines](#ml-workflow-vertex-ai-pipelines); local equivalent in [Data versioning (DVC + GCS)](#data-versioning-dvc--gcs) |
+| Access the API (endpoints, example calls) | [API](#api) and the `curl` examples under Deployment; interactive docs at https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| Monitoring | [Production monitoring](#production-monitoring) |
+| Evidence of a running system | [Milestone 3 evidence](#milestone-3-evidence) |
+
 ## Run it locally
 
 Backend (Python 3.11+):
@@ -112,7 +123,7 @@ docker compose run --build --rm rag-index   # one-off job to build the knowledge
 ```bash
 git clone https://github.com/LiladharPaudel/AC215_Convert-IQ.git
 cd AC215_Convert-IQ
-git checkout milestone2
+git checkout milestone3
 ```
 
 Optional, only if you want the full pipeline rather than just the app: a Vertex AI service-account key at
@@ -150,22 +161,27 @@ area.
 | GET    | `/api/rag/status` | –                            | `{available, collection, chunks}`         |
 | POST   | `/api/rag/explain` | JSON: verdict, episode, question | cited explanation + retrieved passages |
 
-`/api/predict` response (abridged):
+`/api/predict` response (abridged, CNN backend):
 
 ```json
 {
-  "episode": {"filename": "...", "n_cycles": 386, "sample_rate_hz": 1000},
-  "verdict": {"label": "Phase C disconnection", "healthy": false,
-              "confidence": 0.96, "alternatives": [{"label": "...", "probability": 0.02}]},
-  "cycles": [{"index": 0, "rms": [1414, 1411, 1413], "unbalance": 0.003,
-              "distortion": 0.01, "label": "Nominal operation", "confidence": 0.91}],
+  "episode": {"filename": "episode_phase_c_open.json", "n_cycles": 40, "sample_rate_hz": 1000},
+  "verdict": {"label": "Grid Phase Disconnection", "healthy": false, "confidence": 1.0,
+              "alternatives": [{"label": "Grid Disturbance", "probability": 0.0},
+                               {"label": "AC Grid Short Circuit", "probability": 0.0}],
+              "first_fault_cycle": 8},
+  "cycles": [{"index": 0, "rms": [1504.1, 1494.5, 1504.5], "unbalance": 0.0044, "distortion": 0.0001,
+              "label": "Healthy / Normal Operation", "confidence": 1.0, "healthy": true, "fault_id": 0}],
   "waveform": [[...60 values...], ...],
   "in_distribution": true,
-  "inference_ms": 0.6
+  "inference_ms": 84.0,
+  "model_version": "cnn-k5-a040-T1.14-582389c0",
+  "model_backend": "cnn",
+  "taxonomy": "product-8"
 }
 ```
 
-### Input format
+## Input format
 
 Either the raw Zenodo export (a JSON list of records with a 60-value
 `mea_value`: 20 samples × 3 phases, phase-major) or a CSV with 60 numeric
@@ -191,6 +207,15 @@ chunking strategies, logs and the end-to-end example.
 - API container log: [`docs/evidence/api.log`](docs/evidence/api.log)
 - RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
 - Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
+## Milestone 3 evidence
+
+- Deployed service responding (public Cloud Run URL, CNN backend): `docs/ms3/cloud-run-curl.png`
+- Vertex AI Custom Job (training in the cloud): `docs/ms3/vertex-job-9125539218792120320.yaml`
+- Vertex AI Pipeline, 4/4 steps succeeded: `docs/ms3/vertex-pipeline.png`
+- Monitoring: `docs/ms3/monitoring-dashboard.png`, dashboard definition `docs/ms3/monitoring-dashboard.json`, structured `predict` events from Cloud Logging `docs/ms3/cloud-logging-predict-events.json`
+- Experiment tracking: `docs/ms3/wandb-run.png` (W&B run page of the Vertex training run) — _pending the evidence run_
+- Model reliability (calibration, OOD study): `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md`
 
 ## Data versioning (DVC + GCS)
 
@@ -245,7 +270,7 @@ training script reads and writes there unchanged; the resulting `final_cnn_k5_al
 | Image | built from `ml/Dockerfile` by Cloud Build |
 | Data | `/gcs/omega-scope-507518-s3-convert-iq/vertex/processed` (from `dvc pull preprocess`) |
 | Service account | Compute Engine default, roles `storage.objectAdmin` on the bucket + `aiplatform.user` |
-| Tracking | W&B via `WANDB_API_KEY` env (Secret Manager) once `train_final_cnn.py` is instrumented |
+| Tracking | W&B (`ml/modeling/wandb_tracking.py`): key fetched from Secret Manager at job start, `WANDB_PROJECT=converter-iq`, `WANDB_ENTITY=chingc28-harvard-university`, `WANDB_RUN_GROUP=vertex`. Locally: `wandb login` once; tracking is off when no key is present |
 
 Monitor: `gcloud ai custom-jobs list --region=us-central1`, `gcloud ai custom-jobs stream-logs <JOB_ID> --region=us-central1`,
 or Vertex AI → Training → Custom jobs in the console. Promote a cloud-trained model: copy it to `ml/data/processed/`,
@@ -275,7 +300,7 @@ pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform`. Comp
 `gs://<bucket>/pipeline-root`. Caching is off so every run re-executes all steps. Monitor in the console:
 Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/offline version of the same graph.
 
-First run: `convert-iq-training-20261106205732`, 3 epochs, all three steps `SUCCEEDED`.
+Runs: `convert-iq-training-20261106205732` (3 steps, before the evaluate stage) and `convert-iq-training-20261106213559` (4/4 steps `SUCCEEDED`, screenshot `docs/ms3/vertex-pipeline.png`).
 
 ## Production monitoring
 
