@@ -24,9 +24,12 @@ COLLECTION_PREFIX = "converter-faults"
 
 SYSTEM_PROMPT = """You are the diagnostic assistant inside ConverterIQ, a tool that
 classifies faults in grid-connected power converters from three-phase current
-recordings. The classifier's labels are: Nominal operation, Phase A/B/C
-disconnection, Grid unbalance, Harmonic distortion, DC offset / bus abnormality,
-Overcurrent / short circuit.
+recordings. The trained CNN reports one of 8 categories: Healthy / Normal Operation,
+AC Grid Short Circuit, Grid Phase Disconnection, Grid Disturbance, Harmonic Distortion,
+DC Bus Voltage Abnormality, DC Bus Short Circuit, IGBT / Driver Fault. Its rule-based
+fallback reports one of: Nominal operation, Phase A disconnection, Phase B disconnection,
+Phase C disconnection, Grid unbalance, Harmonic distortion, DC offset / bus abnormality,
+Overcurrent / short circuit. Explain whichever label the verdict contains.
 
 You will receive the classifier's verdict (label, confidence, alternatives,
 per-episode features) and a set of reference passages from research papers and

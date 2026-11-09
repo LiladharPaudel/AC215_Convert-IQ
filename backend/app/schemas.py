@@ -25,6 +25,8 @@ class CycleResult(BaseModel):
     distortion: float           # 0..1, non-fundamental energy fraction
     label: str
     confidence: float
+    healthy: bool | None = None         # added in MS3; the UI can use it instead of comparing labels
+    fault_id: int | None = None         # CNN only: most probable of the 48 original fault codes
 
 
 class EpisodeInfo(BaseModel):
@@ -50,6 +52,8 @@ class PredictResponse(BaseModel):
     in_distribution: bool
     inference_ms: float
     model_version: str
+    model_backend: str = "rules"        # "cnn" | "rules" (MS3)
+    taxonomy: str = "rules-v0"          # label set of `label` fields (cnn: converteriq_product_8_including_healthy)
 
 
 class ModelCard(BaseModel):
@@ -58,6 +62,8 @@ class ModelCard(BaseModel):
     input_shape: list[int]
     classes: list[str]
     note: str
+    backend: str = "rules"
+    taxonomy: str = "rules-v0"
 
 
 # ---- RAG (milestone 2) ----

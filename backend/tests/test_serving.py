@@ -1,0 +1,155 @@
+"""CNN serving path: Wenwen's calibrated inference behind MODEL_BACKEND, with rules as fallback.
+
+Runs without TensorFlow: a fake logits model stands in for the Keras network, so these tests check
+the plumbing (input layout, scaling, calibration, 48 -> 8 mapping, batching, fallback, API fields).
+test_real_cnn_artifact runs only when TensorFlow and the DVC artifacts are present.
+"""
+import json
+import logging
+import pathlib
+
+import numpy as np
+import pytest
+
+from app import serving
+from app.parsing import parse_episode
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / "sample_data"
+inference, fault_mapping = serving._import_wenwen()
+MAPPING = fault_mapping.load_mapping(serving.ML_MODELING_DIR / "fault_mapping.json")
+SCALE = np.array([900.0, 1100.0, 1000.0])
+T = 1.1395
+
+
+class FakeLogitsModel:
+    """Deterministic linear stand-in for the logits head: (n, 20, 3) -> (n, 48)."""
+
+    def __init__(self, seed=0, bias=None):
+        rng = np.random.default_rng(seed)
+        self.w = rng.normal(size=(60, 48))
+        self.b = np.zeros(48) if bias is None else np.asarray(bias, dtype=float)
+        self.calls = 0
+
+    def predict(self, x, verbose=0, batch_size=None):
+        self.calls += 1
+        x = np.asarray(x, dtype=np.float64)
+        return x.reshape(len(x), 60) @ self.w + self.b
+
+
+def _episode(name="episode_phase_c_open.json"):
+    return parse_episode(name, (DATA / name).read_bytes())
+
+
+def _cnn(model=None):
+    return serving.CnnBackend(model or FakeLogitsModel(), SCALE, T, MAPPING, version="cnn-test")
+
+
+def test_phase_major_layout_matches_training():
+    row = np.arange(60, dtype=np.float32)[None, :]
+    x = serving.episode_to_cycles(row)[0]
+    np.testing.assert_array_equal(x, inference.normalize_waveform({"mea_value": row[0].tolist()}))
+    np.testing.assert_array_equal(x[:, 0], np.arange(20))      # phase A
+    np.testing.assert_array_equal(x[:, 2], np.arange(40, 60))  # phase C
+
+
+def test_batched_path_equals_wenwens_predict_context():
+    ep = _episode()
+    model = FakeLogitsModel(seed=3)
+    out = _cnn(model).predict_episode(ep)
+    assert model.calls == 1                                    # one forward pass for the episode
+    for cyc, (pred, fault_id) in zip(ep[:10], out[:10]):
+        ctx = inference.predict_context(None, SCALE, cyc.reshape(3, 20).T, temperature=T,
+                                        mapping=MAPPING, logits_model=model)
+        top = ctx["product_output"]["top_product"]
+        assert pred.label == top["label"]
+        assert pred.confidence == pytest.approx(top["probability"], abs=1e-4)
+        assert pred.healthy == (top["key"] == "healthy")
+        assert fault_id == ctx["model_output"]["top_predictions"][0]["fault_id"]
+        alts = ctx["product_output"]["product_predictions"][1:3]
+        assert [a.label for a in pred.alternatives] == [a["label"] for a in alts]
+
+
+def test_healthy_category_and_labels():
+    bias = np.full(48, -20.0)
+    bias[0] = 20.0                                             # fault id 0 = healthy
+    model = FakeLogitsModel(bias=bias)
+    model.w[:] = 0.0
+    pred, fault_id = _cnn(model).predict_episode(_episode("episode_healthy.json"))[0]
+    assert fault_id == 0 and pred.healthy and pred.label == "Healthy / Normal Operation"
+    assert pred.confidence > 0.99
+
+
+def test_fallback_to_rules_when_cnn_cannot_load(monkeypatch, capsys, tmp_path):
+    from app import observability as obs
+    obs.configure_logging()
+    monkeypatch.setenv("MODEL_BACKEND", "cnn")
+    monkeypatch.setenv("MODEL_PATH", str(tmp_path / "missing.keras"))
+    monkeypatch.setenv("MODEL_VERSION", "cnn-k5-a040-T1.14-deadbeef")
+    backend = serving.load_backend()
+    assert backend.name == "rules" and backend.version == "rules-v0"   # never claims the CNN
+    events = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")]
+    ev = [e for e in events if e.get("event") == "model_load"][-1]
+    assert ev["severity"] == "WARNING" and ev["fallback"] is True and ev["requested"] == "cnn"
+
+
+def test_unset_or_invalid_backend_means_rules(monkeypatch):
+    monkeypatch.delenv("MODEL_BACKEND", raising=False)
+    assert serving.load_backend().name == "rules"
+    monkeypatch.setenv("MODEL_BACKEND", "gpu")
+    assert serving.load_backend().name == "rules"
+
+
+def test_api_with_cnn_backend(monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app import observability as obs
+    obs.configure_logging()
+    monkeypatch.setattr(main, "BACKEND", _cnn())
+    client = TestClient(main.app)
+
+    card = client.get("/api/model").json()
+    assert card["backend"] == "cnn" and card["taxonomy"] == MAPPING["taxonomy"] and len(card["classes"]) == 8
+    assert client.get("/api/health").json()["model_backend"] == "cnn"
+
+    f = DATA / "episode_phase_c_open.json"
+    r = client.post("/api/predict", files={"file": (f.name, f.read_bytes(), "application/json")})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["model_backend"] == "cnn" and body["model_version"] == "cnn-test"
+    assert body["verdict"]["label"] in card["classes"]
+    assert all(c["healthy"] is not None and 0 <= c["fault_id"] < 48 for c in body["cycles"])
+    ev = [json.loads(l) for l in capsys.readouterr().out.splitlines() if '"event": "predict"' in l][-1]
+    assert ev["model_backend"] == "cnn" and ev["label"] == body["verdict"]["label"]
+
+
+def test_rules_response_carries_new_fields():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    f = DATA / "episode_phase_c_open.json"
+    body = TestClient(app).post("/api/predict", files={"file": (f.name, f.read_bytes(), "application/json")}).json()
+    assert body["model_backend"] == "rules" and body["taxonomy"] == "rules-v0"
+    assert body["cycles"][0]["healthy"] is True and body["cycles"][-1]["healthy"] is False
+    assert body["cycles"][0]["fault_id"] is None
+
+
+def test_rag_prompt_names_every_label_of_both_backends():
+    from app.rag.config import SYSTEM_PROMPT
+    prompt = " ".join(SYSTEM_PROMPT.split())                   # the prompt wraps lines
+    for label in [*serving.RulesBackend.classes, *(g["label"] for g in MAPPING["groups"])]:
+        assert label in prompt, label
+
+
+def test_real_cnn_artifact(monkeypatch):
+    """Loads the DVC model for real. Skipped unless TensorFlow and `dvc pull` artifacts are present."""
+    pytest.importorskip("tensorflow")
+    model_path = serving.REPO_ROOT / "ml/data/processed/final_cnn_k5_alpha040.keras"
+    if not model_path.is_file():
+        pytest.skip("run `dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`")
+    monkeypatch.delenv("MODEL_VERSION", raising=False)
+    backend = serving.CnnBackend.from_env()
+    out = backend.predict_episode(_episode())
+    assert len(out) == 40
+    assert all(p.label in backend.classes and 0 < p.confidence <= 1 for p, _ in out)
+    logging.getLogger(__name__).info("real CNN verdicts: %s", [p.label for p, _ in out][::8])

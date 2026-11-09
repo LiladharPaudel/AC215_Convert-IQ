@@ -12,8 +12,13 @@ from .embedder import embed_query
 from .logger import get_logger
 
 
-def get_client() -> chromadb.HttpClient:
+def get_client():
     # Read env at call time so tests and compose overrides take effect without a reimport.
+    # CHROMADB_PATH set (Cloud Run image): embedded Chroma on an index baked in at build time.
+    # Unset (docker compose, local): the Chroma server, as before.
+    path = os.getenv("CHROMADB_PATH")
+    if path:
+        return chromadb.PersistentClient(path=path)
     host = os.getenv("CHROMADB_HOST", CHROMADB_HOST)
     port = int(os.getenv("CHROMADB_PORT", CHROMADB_PORT))
     return chromadb.HttpClient(host=host, port=port)

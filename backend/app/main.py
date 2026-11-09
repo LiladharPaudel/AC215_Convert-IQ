@@ -8,9 +8,10 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import features as F
-from .model import CLASSES, MODEL_VERSION, classify, in_distribution
+from .model import in_distribution
 from .observability import install_observability, log_event
 from .parsing import ParseError, parse_episode
+from .serving import load_backend
 from .schemas import (CycleResult, EpisodeInfo, ExplainRequest, ExplainResponse, ModelCard,
                       Passage, PredictResponse, RagStatus, Verdict)
 
@@ -25,21 +26,25 @@ app.add_middleware(
 MAX_UPLOAD_MB = 60
 install_observability(app)
 
+# Loaded once at startup: MODEL_BACKEND=cnn|rules, rules when unset or when the CNN cannot load.
+BACKEND = load_backend()
+
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "model_version": MODEL_VERSION}
+    return {"status": "ok", "model_version": BACKEND.version, "model_backend": BACKEND.name}
 
 
 @app.get("/api/model", response_model=ModelCard)
 def model_card():
     return ModelCard(
-        version=MODEL_VERSION,
-        kind="rule-based stand-in",
+        version=BACKEND.version,
+        kind=BACKEND.kind,
         input_shape=[20, 3],
-        classes=CLASSES,
-        note="Threshold rules on RMS, unbalance, distortion and DC offset. "
-        "Replaced by the 1-D CNN in milestone 3.",
+        classes=BACKEND.classes,
+        note=BACKEND.note,
+        backend=BACKEND.name,
+        taxonomy=BACKEND.taxonomy,
     )
 
 
@@ -56,8 +61,8 @@ async def predict(file: UploadFile = File(...)):
     t0 = time.perf_counter()
     cycles: list[CycleResult] = []
     preds = []
-    for i, cyc in enumerate(episode):
-        p = classify(cyc)
+    outputs = BACKEND.predict_episode(episode)  # CNN: one batched forward pass for all cycles
+    for i, (cyc, (p, fault_id)) in enumerate(zip(episode, outputs)):
         preds.append(p)
         r = F.rms(cyc)
         cycles.append(
@@ -68,14 +73,17 @@ async def predict(file: UploadFile = File(...)):
                 distortion=round(F.distortion(cyc), 4),
                 label=p.label,
                 confidence=p.confidence,
+                healthy=p.healthy,
+                fault_id=fault_id,
             )
         )
     ms = (time.perf_counter() - t0) * 1000
-    verdict = _aggregate(preds)
+    verdict = _aggregate(preds, BACKEND.healthy_label)
     log_event("predict", label=verdict.label, confidence=verdict.confidence, healthy=verdict.healthy,
               first_fault_cycle=verdict.first_fault_cycle, n_cycles=len(episode),
               in_distribution=in_distribution(episode), inference_ms=round(ms, 2),
-              model_version=MODEL_VERSION, filename=file.filename or "upload")
+              model_version=BACKEND.version, model_backend=BACKEND.name,
+              filename=file.filename or "upload")
 
     return PredictResponse(
         episode=EpisodeInfo(filename=file.filename or "upload", n_cycles=len(episode)),
@@ -84,7 +92,9 @@ async def predict(file: UploadFile = File(...)):
         waveform=np.round(episode, 2).tolist(),
         in_distribution=in_distribution(episode),
         inference_ms=round(ms, 2),
-        model_version=MODEL_VERSION,
+        model_version=BACKEND.version,
+        model_backend=BACKEND.name,
+        taxonomy=BACKEND.taxonomy,
     )
 
 
@@ -149,11 +159,12 @@ async def predict_image(file: UploadFile = File(...)):
     )
 
 
-def _aggregate(preds) -> Verdict:
+def _aggregate(preds, healthy_label: str = "Nominal operation") -> Verdict:
     """Episode verdict = the fault that dominates the faulty cycles.
 
     A handful of early cycles can carry noisy labels (see data-quality notes),
     so a fault has to appear in at least 10% of cycles to name the episode.
+    healthy_label is the backend's name for a healthy episode (rules: "Nominal operation").
     """
     faulty = [p for p in preds if not p.healthy]
     if len(faulty) >= max(1, 0.10 * len(preds)):
@@ -161,7 +172,7 @@ def _aggregate(preds) -> Verdict:
         chosen = [p for p in faulty if p.label == label]
         first = next(i for i, p in enumerate(preds) if p.label == label)
     else:
-        label = "Nominal operation"
+        label = healthy_label
         chosen = [p for p in preds if p.healthy] or preds
         first = None
 
@@ -173,7 +184,7 @@ def _aggregate(preds) -> Verdict:
     alts = [{"label": k, "probability": round(v / len(chosen), 4)} for k, v in alt_counter.most_common(2)]
     return Verdict(
         label=label,
-        healthy=(label == "Nominal operation"),
+        healthy=(label == healthy_label),
         confidence=round(conf, 4),
         alternatives=alts,
         first_fault_cycle=first,
