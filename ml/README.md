@@ -97,6 +97,7 @@ Raw JSON at `ml/data/id_mea_2.json` (git-ignored). From the repo root:
 docker compose run --build --rm ml-preprocess          # stage 1, ~2 min -> data/processed/
 docker compose run --build --rm ml-baselines           # decision tree + random forest -> modeling/baseline_results.json
 docker compose run --build --rm ml-train               # retrain only when you want a new artifact (~1 h CPU); not part of deployment
+docker compose run --build --rm ml-evaluate            # test metrics (raw + T=1.1395) -> data/processed/test_metrics.json
 docker compose run --build --rm ml-infer --input data/examples/one_cycle.json --output data/examples/one_cycle_out.json
 ```
 

@@ -12,6 +12,7 @@
 #   2. rag-index                      chunk -> embed (Vertex AI) -> ChromaDB, then the --example run
 #   3. ml-preprocess                  id_mea_2.json -> episode-aware split -> tensors
 #   4. ml-baselines                   decision tree + random forest -> modeling/baseline_results.json
+#   4b. ml-evaluate                   test metrics for the committed CNN -> data/processed/test_metrics.json
 #   5. ml-train   (--train only)      final 1D CNN -> data/processed/final_cnn_k5_alpha040.keras
 #   6. ml-infer                       one sample cycle through the saved CNN -> data/examples/
 set -euo pipefail
@@ -70,6 +71,9 @@ if [ "$ML" = 1 ]; then
   say "4/6  ml-baselines: decision tree + random forest"
   dc run --rm ml-baselines
 
+  say "4b/6 ml-evaluate: held-out test metrics for the committed CNN (raw + temperature-scaled)"
+  dc run --rm ml-evaluate
+
   if [ "$TRAIN" = 1 ]; then
     say "5/6  ml-train: final 1D CNN (this is the slow one)"
     dc run --rm ml-train
@@ -98,7 +102,7 @@ docker ps --format '    {{.Names}}  {{.Status}}  {{.Ports}}' | grep ac215 || tru
 echo
 echo "    RAG logs      backend/rag_data/outputs/logs/"
 echo "    RAG example   backend/rag_data/outputs/example-retrieval.md"
-echo "    ML tensors    ml/data/processed/      ML results  ml/modeling/*_results.json"
+echo "    ML tensors    ml/data/processed/      ML results  ml/modeling/*_results.json, ml/data/processed/test_metrics.json"
 echo "    Inference     ml/data/examples/one_cycle_out.json"
 
 if [ "$DOWN" = 1 ]; then say "stopping app"; docker compose down; fi

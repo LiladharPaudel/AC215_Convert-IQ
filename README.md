@@ -295,7 +295,7 @@ python ml/pipeline/pipeline.py                        # compile only -> ml/pipel
 ```
 
 The script uploads the raw file to `gs://omega-scope-507518-s3-convert-iq/vertex/` if missing, compiles the
-pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform`. Components read and write under
+pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform` (`ml/pipeline/run_pipeline_vertex.sh`). Components read and write under
 `/gcs/<bucket>/vertex/` (mounted by Vertex), so outputs land in the bucket; pipeline metadata goes to
 `gs://<bucket>/pipeline-root`. Caching is off so every run re-executes all steps. Monitor in the console:
 Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/offline version of the same graph.

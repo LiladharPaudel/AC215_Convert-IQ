@@ -15,7 +15,7 @@ from .serving import load_backend
 from .schemas import (CycleResult, EpisodeInfo, ExplainRequest, ExplainResponse, ModelCard,
                       Passage, PredictResponse, RagStatus, Verdict)
 
-app = FastAPI(title="ConverterIQ API", version="0.3.0")
+app = FastAPI(title="ConverterIQ API", version="0.4.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
