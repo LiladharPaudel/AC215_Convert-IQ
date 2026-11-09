@@ -338,7 +338,9 @@ The backend deploys to Cloud Run as service `converter-iq-api` in `us-central1`.
 `us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend`. All deployment files live in
 `mlops/`; the local `docker compose` stack is unchanged. Full details: [`mlops/README_DEPLOY.md`](mlops/README_DEPLOY.md).
 
-**Live URL:** https://converter-iq-api-2ceexqz75q-uc.a.run.app  (public; `GET /api/health` reports `model_backend: cnn`)
+**Live service** (public): health check https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health · interactive API docs https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs
+
+Base URL `https://converter-iq-api-2ceexqz75q-uc.a.run.app`; all routes are under `/api/` (the bare root returns 404 by design).
 
 ```bash
 curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health
