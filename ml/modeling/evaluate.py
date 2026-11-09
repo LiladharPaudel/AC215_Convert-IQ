@@ -16,6 +16,9 @@ from pathlib import Path
 import numpy as np
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 
+# W&B ADDED: Optional W&B run used by the existing evaluation stage.
+from wandb_tracking import start_run
+
 
 def asinh_scale(x, scale):
     return np.arcsinh(x / scale.reshape(1, 1, 3)).astype(np.float32)
@@ -81,9 +84,33 @@ def main():
         result["temperature"] = a.temperature
         result["calibrated"] = metrics(softmax(logits / a.temperature), y)
 
+    # SUPPORTING CHANGE: Ensure the output directory exists before writing metrics.
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
     print(f"wrote {out_path}")
+
+    # W&B ADDED: Log existing test metrics without rerunning inference.
+    # Pipeline evaluation is a separate W&B run (job_type=evaluate-cnn),
+    # tied to training by WANDB_RUN_GROUP. No second test pass is needed.
+    run = start_run(
+        job_type="evaluate-cnn",
+        config={"model": model_path.name, "temperature": a.temperature,
+                "n_test": len(y), "ece_bins": 15},
+    )
+    # W&B ADDED: Report raw and calibrated metrics in the same evaluation run.
+    if run is not None:
+        try:
+            summary = {
+                f"test/{section}/{key}": float(value)
+                for section in ("raw", "calibrated") if section in result
+                for key, value in result[section].items()
+            }
+            run.log(summary)
+            run.summary.update(summary)
+        finally:
+            # W&B ADDED: Finalize the evaluation run.
+            run.finish()
 
 
 if __name__ == "__main__":

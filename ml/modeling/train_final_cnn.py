@@ -10,6 +10,9 @@ from sklearn.utils.class_weight import compute_class_weight
 from tensorflow import keras
 from tensorflow.keras import layers
 
+# W&B ADDED: Shared optional run initialization (does not change model math).
+from wandb_tracking import start_run
+
 
 RANDOM_STATE = 42
 NUM_CLASSES = 48
@@ -85,11 +88,15 @@ class ValMacroF1Callback(keras.callbacks.Callback):
         x_val: np.ndarray,
         y_val: np.ndarray,
         batch_size: int = 512,
+        # W&B ADDED: Pass the active run to the existing macro-F1 callback.
+        wandb_run=None,
     ):
         super().__init__()
         self.x_val = x_val
         self.y_val = y_val
         self.batch_size = batch_size
+        # W&B ADDED: Retain the run for epoch-level logging.
+        self.wandb_run = wandb_run
         self.best_f1 = -np.inf
         self.best_epoch = None
         self.best_weights = None
@@ -111,6 +118,15 @@ class ValMacroF1Callback(keras.callbacks.Callback):
 
         if logs is not None:
             logs["val_macro_f1"] = macro_f1
+
+        # W&B ADDED: Log metrics after val_macro_f1 is calculated; no training changes.
+        if self.wandb_run is not None:
+            values = {"epoch": epoch + 1, "val_macro_f1": float(macro_f1)}
+            if logs is not None:
+                for key in ("loss", "val_loss", "accuracy", "val_accuracy"):
+                    if key in logs:
+                        values[key] = float(logs[key])
+            self.wandb_run.log(values)
 
         print(f" — val_macro_f1: {macro_f1:.4f}")
 
@@ -185,10 +201,25 @@ def main() -> None:
         alpha=0.40,
     )
 
+    # W&B ADDED: Initialize one CNN training run and record hyperparameters.
+    # Keep tracking independent from the training algorithm and callback ordering.
+    # When Vertex provides WANDB_API_KEY, runs are uploaded automatically.
+    run = start_run(
+        job_type="train-cnn",
+        config={
+            "architecture": "1d-cnn", "kernel_size": 5, "alpha": 0.40,
+            "learning_rate": 1e-3, "batch_size": args.batch_size,
+            "epochs": args.epochs, "seed": RANDOM_STATE, "num_classes": NUM_CLASSES,
+            "n_train": len(y_train), "n_val": len(y_val),
+        },
+    )
+
     macro_f1_cb = ValMacroF1Callback(
         x_val_scaled,
         y_val,
         batch_size=512,
+        # W&B ADDED: Existing callback emits metrics to W&B when enabled.
+        wandb_run=run,
     )
 
     early_stop = keras.callbacks.EarlyStopping(
@@ -208,39 +239,39 @@ def main() -> None:
         verbose=1,
     )
 
-    model.fit(
-        x_train_scaled,
-        y_train,
-        validation_data=(
-            x_val_scaled,
-            y_val,
-        ),
-        epochs=args.epochs,
-        batch_size=args.batch_size,
-        class_weight=class_weight,
-        callbacks=[
-            macro_f1_cb,
-            early_stop,
-            reduce_lr,
-        ],
-        verbose=1,
-    )
+    # W&B ADDED: try/finally ensures the run is closed even if training fails.
+    try:
+        model.fit(
+            x_train_scaled,
+            y_train,
+            validation_data=(x_val_scaled, y_val),
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            class_weight=class_weight,
+            callbacks=[macro_f1_cb, early_stop, reduce_lr],
+            verbose=1,
+        )
 
-    output_path = (
-        data_dir /
-        "final_cnn_k5_alpha040.keras"
-    )
-    model.save(output_path)
+        output_path = data_dir / "final_cnn_k5_alpha040.keras"
+        model.save(output_path)
 
-    print(f"Saved model: {output_path}")
-    print(
-        "Best validation epoch:",
-        macro_f1_cb.best_epoch,
-    )
-    print(
-        "Best validation macro-F1:",
-        macro_f1_cb.best_f1,
-    )
+        print(f"Saved model: {output_path}")
+        print("Best validation epoch:", macro_f1_cb.best_epoch)
+        print("Best validation macro-F1:", macro_f1_cb.best_f1)
+
+        # W&B ADDED: Record best validation epoch/F1 and upload trained Keras artifact.
+        if run is not None:
+            run.summary.update({
+                "best_val_macro_f1": float(macro_f1_cb.best_f1),
+                "best_epoch": int(macro_f1_cb.best_epoch),
+            })
+            run.log_artifact(str(output_path), type="model")
+            # Test metrics intentionally belong to modeling/evaluate.py's
+            # separate held-out evaluation stage, not to this training stage.
+    finally:
+        # W&B ADDED: Finalize run; safe when tracking is disabled.
+        if run is not None:
+            run.finish()
 
 
 if __name__ == "__main__":
