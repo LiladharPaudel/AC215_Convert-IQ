@@ -1,9 +1,7 @@
-"""Stand-in classifier.
+"""Rule-based classifier: MODEL_BACKEND=rules and the fallback when the CNN cannot load.
 
-A handful of threshold rules on engineered features, so the API, the UI
-and the deployment pipeline can be exercised before the CNN is trained.
-Replace the body of ``classify`` with a call into the trained model and
-keep the return type; nothing downstream changes.
+A handful of threshold rules on engineered features. The trained CNN is served
+from ``serving.py``; both backends return the same ``Prediction`` type.
 """
 from __future__ import annotations
 

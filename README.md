@@ -8,18 +8,19 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> Milestone 2. The backend serves a rule-based *stand-in* classifier
-> behind the same API contract the 1-D CNN will use, so the frontend and the
-> deployment pipeline can be built and tested now.
+> Milestone 3, in progress. The backend serves the calibrated 1-D CNN with
+> `MODEL_BACKEND=cnn` (the Cloud Run image) and a rule-based model otherwise (the
+> local `docker compose` default, and the fallback if the CNN cannot load).
 
 ```
 AC215_Convert-IQ/
-├── backend/            FastAPI service container: parsing, features, stand-in model, RAG
+├── backend/            FastAPI service container: parsing, features, CNN and rules backends, RAG
 │   ├── app/
 │   │   ├── main.py     routes: /health, /model, /predict, /predict/image, /rag/*
 │   │   ├── parsing.py  JSON / CSV episode readers
 │   │   ├── features.py RMS, unbalance, distortion per cycle
-│   │   ├── model.py    rule-based classifier (swap for the CNN here)
+│   │   ├── serving.py  startup loader: MODEL_BACKEND=cnn|rules, fallback to rules
+│   │   ├── model.py    rule-based classifier
 │   │   ├── schemas.py  request / response models
 │   │   └── rag/        RAG pipeline: chunk, embed, ChromaDB, Gemini (see rag/README.md)
 │   ├── rag_data/       knowledge-base corpus + pipeline outputs and logs
@@ -34,7 +35,7 @@ AC215_Convert-IQ/
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml
 ├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence
-├── mlops/              deployment work (Milestone 5)
+├── mlops/              Cloud Run deployment: deploy script, Dockerfile.cloudrun, cloudbuild.yaml (see mlops/README_DEPLOY.md)
 ├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-train
 └── pyproject.toml      root uv environment for the notebooks only
 ```
@@ -56,12 +57,23 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 | Model calibration + mapping | Temperature scaling fit on validation; 48 fault codes → 8 product categories with tests; reliability diagrams; OOD study (MSP vs energy on simulated sensor dropout) | `ml/modeling/inference.py`, `fault_mapping.{py,json}`, `ml/ms3/`, `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md` | done |
 | Serverless training | Vertex AI Custom Job runs the `ml` image from Artifact Registry with data in GCS; one successful run (`9125539218792120320`) | `ml/vertex/train_job.yaml`, `ml/vertex/submit_train_job.sh`, `docs/ms3/vertex-job*.{png,yaml}` | done |
 | ML workflow | Vertex AI Pipeline (KFP v2): preprocess → baselines, preprocess → train → evaluate; 4/4 steps succeeded (`convert-iq-training-20261106213559`) | `ml/pipeline/pipeline.py`, `pipeline.json`, `run_pipeline_vertex.sh`, `docs/ms3/vertex-pipeline.png` | done |
-| Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring" | code done; dashboard pending Cloud Run |
-| Experiment tracking | W&B logging in the training scripts; one logged run on Vertex | `ml/modeling/train_final_cnn.py`, `train_baselines.py`, `docs/ms3/wandb-run.png` | pending |
-| Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/main.py`, `backend/app/model.py`, frontend components, `backend/app/rag/config.py` | in PR |
-| Serverless deployment | Backend on Cloud Run with model fetched from GCS at startup; deploy/redeploy script and docs | `deploy_backend_cloudrun.sh`, `README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | in PR |
+| Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring", `docs/ms3/monitoring-dashboard.{json,png}`, `docs/ms3/cloud-logging-predict-events.json` | done |
+| Experiment tracking | W&B logging in training, baselines and evaluation (opt-in via `WANDB_API_KEY`; key from Secret Manager on Vertex); one logged run on Vertex | `ml/modeling/wandb_tracking.py`, `train_final_cnn.py`, `train_baselines.py`, `evaluate.py`, `docs/ms3/wandb-run.png` | code done; Vertex evidence run pending |
+| Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/serving.py`, `backend/app/main.py`, `backend/app/rag/config.py`, `backend/tests/test_serving.py` | done (backend); frontend label patch in progress |
+| Serverless deployment | Backend on Cloud Run (`converter-iq-api`, us-central1); image built by Cloud Build with the model pulled from DVC at build time and verified against `dvc.lock`; one deploy/redeploy script; smoke test | `mlops/deploy_backend_cloudrun.sh`, `mlops/Dockerfile.cloudrun`, `mlops/cloudbuild.yaml`, `mlops/README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | done, live at https://converter-iq-api-2ceexqz75q-uc.a.run.app |
 | API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
 | Repo hygiene | `.gitattributes` line-ending normalisation; `ml/.gcloudignore` for small Cloud Build uploads; `main` fast-forwarded to the MS2 graded state; `milestone3` integration branch | root, `ml/` | done |
+
+## Milestone 3 guide
+
+| Rubric item | Where in this README |
+|---|---|
+| Reproduce training runs (experiment tracking, Vertex AI job config) | [Serverless training on Vertex AI](#serverless-training-on-vertex-ai) |
+| Deploy the service (Cloud Run config and commands) | [Deployment: Cloud Run](#deployment-cloud-run) |
+| Run the ML pipeline | [ML workflow: Vertex AI Pipelines](#ml-workflow-vertex-ai-pipelines); local equivalent in [Data versioning (DVC + GCS)](#data-versioning-dvc--gcs) |
+| Access the API (endpoints, example calls) | [API](#api) and the `curl` examples under Deployment; interactive docs at https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| Monitoring | [Production monitoring](#production-monitoring) |
+| Evidence of a running system | [Milestone 3 evidence](#milestone-3-evidence) |
 
 ## Run it locally
 
@@ -111,7 +123,7 @@ docker compose run --build --rm rag-index   # one-off job to build the knowledge
 ```bash
 git clone https://github.com/LiladharPaudel/AC215_Convert-IQ.git
 cd AC215_Convert-IQ
-git checkout milestone2
+git checkout milestone3
 ```
 
 Optional, only if you want the full pipeline rather than just the app: a Vertex AI service-account key at
@@ -149,22 +161,27 @@ area.
 | GET    | `/api/rag/status` | –                            | `{available, collection, chunks}`         |
 | POST   | `/api/rag/explain` | JSON: verdict, episode, question | cited explanation + retrieved passages |
 
-`/api/predict` response (abridged):
+`/api/predict` response (abridged, CNN backend):
 
 ```json
 {
-  "episode": {"filename": "...", "n_cycles": 386, "sample_rate_hz": 1000},
-  "verdict": {"label": "Phase C disconnection", "healthy": false,
-              "confidence": 0.96, "alternatives": [{"label": "...", "probability": 0.02}]},
-  "cycles": [{"index": 0, "rms": [1414, 1411, 1413], "unbalance": 0.003,
-              "distortion": 0.01, "label": "Nominal operation", "confidence": 0.91}],
+  "episode": {"filename": "episode_phase_c_open.json", "n_cycles": 40, "sample_rate_hz": 1000},
+  "verdict": {"label": "Grid Phase Disconnection", "healthy": false, "confidence": 1.0,
+              "alternatives": [{"label": "Grid Disturbance", "probability": 0.0},
+                               {"label": "AC Grid Short Circuit", "probability": 0.0}],
+              "first_fault_cycle": 8},
+  "cycles": [{"index": 0, "rms": [1504.1, 1494.5, 1504.5], "unbalance": 0.0044, "distortion": 0.0001,
+              "label": "Healthy / Normal Operation", "confidence": 1.0, "healthy": true, "fault_id": 0}],
   "waveform": [[...60 values...], ...],
   "in_distribution": true,
-  "inference_ms": 0.6
+  "inference_ms": 84.0,
+  "model_version": "cnn-k5-a040-T1.14-582389c0",
+  "model_backend": "cnn",
+  "taxonomy": "product-8"
 }
 ```
 
-### Input format
+## Input format
 
 Either the raw Zenodo export (a JSON list of records with a 60-value
 `mea_value`: 20 samples × 3 phases, phase-major) or a CSV with 60 numeric
@@ -190,6 +207,15 @@ chunking strategies, logs and the end-to-end example.
 - API container log: [`docs/evidence/api.log`](docs/evidence/api.log)
 - RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
 - Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
+## Milestone 3 evidence
+
+- Deployed service responding (public Cloud Run URL, CNN backend): `docs/ms3/cloud-run-curl.png`
+- Vertex AI Custom Job (training in the cloud): `docs/ms3/vertex-job-9125539218792120320.yaml`
+- Vertex AI Pipeline, 4/4 steps succeeded: `docs/ms3/vertex-pipeline.png`
+- Monitoring: `docs/ms3/monitoring-dashboard.png`, dashboard definition `docs/ms3/monitoring-dashboard.json`, structured `predict` events from Cloud Logging `docs/ms3/cloud-logging-predict-events.json`
+- Experiment tracking: `docs/ms3/wandb-run.png` (W&B run page of the Vertex training run) — _pending the evidence run_
+- Model reliability (calibration, OOD study): `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md`
 
 ## Data versioning (DVC + GCS)
 
@@ -244,7 +270,7 @@ training script reads and writes there unchanged; the resulting `final_cnn_k5_al
 | Image | built from `ml/Dockerfile` by Cloud Build |
 | Data | `/gcs/omega-scope-507518-s3-convert-iq/vertex/processed` (from `dvc pull preprocess`) |
 | Service account | Compute Engine default, roles `storage.objectAdmin` on the bucket + `aiplatform.user` |
-| Tracking | W&B via `WANDB_API_KEY` env (Secret Manager) once `train_final_cnn.py` is instrumented |
+| Tracking | W&B (`ml/modeling/wandb_tracking.py`): key fetched from Secret Manager at job start, `WANDB_PROJECT=converter-iq`, `WANDB_ENTITY=chingc28-harvard-university`, `WANDB_RUN_GROUP=vertex`. Locally: `wandb login` once; tracking is off when no key is present |
 
 Monitor: `gcloud ai custom-jobs list --region=us-central1`, `gcloud ai custom-jobs stream-logs <JOB_ID> --region=us-central1`,
 or Vertex AI → Training → Custom jobs in the console. Promote a cloud-trained model: copy it to `ml/data/processed/`,
@@ -274,7 +300,7 @@ pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform`. Comp
 `gs://<bucket>/pipeline-root`. Caching is off so every run re-executes all steps. Monitor in the console:
 Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/offline version of the same graph.
 
-First run: `convert-iq-training-20261106205732`, 3 epochs, all three steps `SUCCEEDED`.
+Runs: `convert-iq-training-20261106205732` (3 steps, before the evaluate stage) and `convert-iq-training-20261106213559` (4/4 steps `SUCCEEDED`, screenshot `docs/ms3/vertex-pipeline.png`).
 
 ## Production monitoring
 
@@ -302,34 +328,70 @@ severity>=ERROR
 jsonPayload.event="explain" AND jsonPayload.best_distance > 0.4   # weak retrieval
 ```
 
-**Metrics and dashboard.** Two log-based metrics (`api_request_latency_ms` as a distribution on
-`jsonPayload.latency_ms`, `api_errors` counting `severity>=ERROR`) feed a Cloud Monitoring dashboard
-with p50/p95 latency, request rate by path, error count, and the distribution of `confidence` on
-`predict` events (a drift signal: if calibrated confidence shifts, inputs have changed). Dashboard JSON:
-`docs/ms3/monitoring-dashboard.json`; screenshot: `docs/ms3/monitoring-dashboard.png`.
+**Metrics and dashboard.** Two log-based metrics exist in the project: `api_request_latency_ms` (from `jsonPayload.latency_ms` on `request` events) and `api_errors` (count of `severity>=ERROR`). The Cloud Monitoring dashboard **ConverterIQ API** (definition `docs/ms3/monitoring-dashboard.json`, created with `gcloud monitoring dashboards create --config-from-file=...`) shows requests per minute by response-code class, request latency p50/p95, the `api_errors` metric, container instance count (scale-to-zero is visible between bursts), and a live panel of `predict` events. Screenshot: `docs/ms3/monitoring-dashboard.png`; a sample of the structured events as returned by `gcloud logging read` is in `docs/ms3/cloud-logging-predict-events.json`. Observed on the deployed service: p50 ≈ 100 ms, p95 ≈ 350 ms per `/api/predict` call including a cold container.
 
 Locally: `docker compose logs -f api | grep '"event": "predict"'`.
 
-## Model in the backend: stand-in now, trained CNN in Milestone 3
+## Deployment: Cloud Run
 
-The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in
-(`rules-v0`) behind the final API contract. The 1D CNN is trained offline in the `ml` container and
-its artifact (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`) is committed;
-`ml/modeling/inference.py` already wraps it. In Milestone 3 `backend/app/model.py` loads that
-artifact at startup, so deployment consumes the trained model and retraining stays a separate,
-manual job. See `ml/README.md`, "Deployment contract".
+The backend deploys to Cloud Run as service `converter-iq-api` in `us-central1`. Image:
+`us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend`. All deployment files live in
+`mlops/`; the local `docker compose` stack is unchanged. Full details: [`mlops/README_DEPLOY.md`](mlops/README_DEPLOY.md).
 
-## Swapping in the real model
+**Live service** (public): health check https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health · interactive API docs https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs
 
-`backend/app/model.py` exposes one function, `classify(window) -> Prediction`.
-Replace the rule block with a call into the trained CNN (ONNX / TorchScript),
-keep the return type, and nothing else changes.
+Base URL `https://converter-iq-api-2ceexqz75q-uc.a.run.app`; all routes are under `/api/` (the bare root returns 404 by design).
+
+```bash
+curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health
+curl -s -F "file=@backend/sample_data/episode_phase_c_open.json" https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/predict
+```
+
+The model is never trained or downloaded at runtime. At image build time the script runs
+`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`,
+checks both against `dvc.lock`, and bakes them into the image with the calibration temperature and
+`ml/modeling/{inference.py,fault_mapping.*}`. `dvc.lock` stays the single source of truth.
+
+```bash
+# once per machine
+gcloud auth login && gcloud auth application-default login
+gcloud config set project omega-scope-507518-s3
+
+# deploy or redeploy (repo root; Git Bash on Windows)
+bash mlops/deploy_backend_cloudrun.sh                    # CNN-backed image (default)
+bash mlops/deploy_backend_cloudrun.sh --backend rules    # rules-only, fastest path to a live URL
+bash mlops/deploy_backend_cloudrun.sh --local            # build with local Docker instead of Cloud Build
+bash mlops/deploy_backend_cloudrun.sh --skip-build --tag <tag>   # redeploy an existing image
+
+# verify: fails on a bad response or the wrong backend (add --backend rules after a rules deploy)
+# on a pass, writes docs/ms3/cloud-run-curl.txt (screenshot: docs/ms3/cloud-run-curl.png)
+bash mlops/smoke_test.sh
+```
+
+Roll back: `gcloud run services update-traffic converter-iq-api --region us-central1 --to-revisions <REVISION>=100`.
+Logs: the structured events described under "Production monitoring" appear in Cloud Logging for this service.
+
+## Known limitation: MS2 sample episodes
+
+The four sample episodes under `backend/sample_data/` were generated by the Milestone 2 rule script. Against the deployed CNN, `episode_healthy` and `episode_phase_c_open` are classified correctly (Healthy, Grid Phase Disconnection), but `episode_unbalance` and `episode_harmonics` are classified Healthy: their synthetic distortions are milder than real faults in the training data. This is a property of the sample files, not of the serving path. Real Zenodo episodes per product category are being added as samples; until then, demo with the healthy and phase-disconnection files.
+
+## Model in the backend
+
+The backend container never trains anything. `backend/app/serving.py` picks one backend at startup:
+
+- `MODEL_BACKEND=cnn`: the 1D CNN, trained offline in the `ml` container and versioned with DVC
+  (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`), served through
+  `ml/modeling/inference.py` and `fault_mapping.py` as 8 product categories.
+- `MODEL_BACKEND=rules`, or unset: the rule-based model in `backend/app/model.py` (`rules-v0`).
+
+If the CNN cannot load, the service falls back to rules and reports `model_backend="rules"` in every
+response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployment contract".
 
 ## Roadmap
 
 1. Data processing + web interface — Oct 11
-2. Containerised model, basic mock-up — Oct 20  ← this
-3. Integrate model into running system — Nov 12
+2. Containerised model, basic mock-up — Oct 20
+3. Integrate model into running system — Nov 12  ← this
 4. User-ready interface + screening, photo ingestion — Nov 22
 5. Deployment-ready, no bugs — Dec 1
 6. Kubernetes deployment + showcase — Dec 10

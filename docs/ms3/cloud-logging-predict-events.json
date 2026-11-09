@@ -1,0 +1,412 @@
+[
+  {
+    "insertId": "6af15f560009619f2ba13b04",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_phase_c_open.json",
+      "first_fault_cycle": 8,
+      "healthy": false,
+      "in_distribution": true,
+      "inference_ms": 85.78,
+      "label": "Grid Phase Disconnection",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "68876ab9910d4e87",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:18.634690238Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:18.615Z",
+    "trace": "projects/omega-scope-507518-s3/traces/e6dba7457fb2d61a0d25d419b5afea55"
+  },
+  {
+    "insertId": "6af15f560003e983a329b2cc",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_healthy.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 88.02,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "0aba68843b91457a",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:18.300699361Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:18.257Z",
+    "trace": "projects/omega-scope-507518-s3/traces/d981d570637d7d4417451d6d03878ac0"
+  },
+  {
+    "insertId": "6af15f55000c55ec8a2f54ca",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_phase_c_open.json",
+      "first_fault_cycle": 8,
+      "healthy": false,
+      "in_distribution": true,
+      "inference_ms": 85.73,
+      "label": "Grid Phase Disconnection",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "c73740753135457c",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:17.969063719Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:17.809Z",
+    "trace": "projects/omega-scope-507518-s3/traces/3141257b181c47633077c195f4c3cabd"
+  },
+  {
+    "insertId": "6af15f550005b9ab51909208",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_healthy.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 82.73,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "941b28a3498a4f7f",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:17.633912540Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:17.375Z",
+    "trace": "projects/omega-scope-507518-s3/traces/c53a01dc0e08dd70481e8c69621e6c2b"
+  },
+  {
+    "insertId": "6af15f5500003ba481785217",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_phase_c_open.json",
+      "first_fault_cycle": 8,
+      "healthy": false,
+      "in_distribution": true,
+      "inference_ms": 84.65,
+      "label": "Grid Phase Disconnection",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "0e2b58d048bc4c7a",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:17.301922781Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:17.015Z",
+    "trace": "projects/omega-scope-507518-s3/traces/415360aca2605b5653a24bf10a7cb622"
+  },
+  {
+    "insertId": "6af15f54000906816772ad32",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_healthy.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 254.87,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "693283409fca4d1a",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bdc44cbd2cb3f7b239a8dadd5f2eb3b0034b3190c25e115db8fee1922e5c43b9ea3f862339fa73a1e8b092d61b62c4eea7ee48e37457198289dd215f94d0825d10cbee7a17f421d48d868949672e312b65928a85e4eee086"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:51:16.637296424Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:51:16.591Z",
+    "trace": "projects/omega-scope-507518-s3/traces/97cb11f0ccfad04b15135425107d9cc2"
+  },
+  {
+    "insertId": "6af15a550002ae46697fc3a2",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_harmonics.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 92.47,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "5e3a199b23d24566",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bd9ca3b633dd6b4d0c3235f2173788c8c1ed51f9c9d0d466778570b229100f52dc45f57634231b9cc0c901deac6545a96fbcdcee7b792e77e98bb276e576b46b24bdd5f457212621fa004c2a930bd1ff7429527f828366db"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:29:57.364880483Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:29:57.176Z",
+    "trace": "projects/omega-scope-507518-s3/traces/d937d84a9709e52308280778574b1a03"
+  },
+  {
+    "insertId": "6af15a54000c39dafe200225",
+    "jsonPayload": {
+      "confidence": 0.9945,
+      "event": "predict",
+      "filename": "episode_unbalance.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 95.39,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "217a60363ae44106",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bd9ca3b633dd6b4d0c3235f2173788c8c1ed51f9c9d0d466778570b229100f52dc45f57634231b9cc0c901deac6545a96fbcdcee7b792e77e98bb276e576b46b24bdd5f457212621fa004c2a930bd1ff7429527f828366db"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:29:57.030436024Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:29:56.802Z",
+    "trace": "projects/omega-scope-507518-s3/traces/6715b8b0aeb190628fcff0ee22404353"
+  },
+  {
+    "insertId": "6af15a540005c17a8a5dd61b",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_phase_c_open.json",
+      "first_fault_cycle": 8,
+      "healthy": false,
+      "in_distribution": true,
+      "inference_ms": 83.73,
+      "label": "Grid Phase Disconnection",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "5858f8c04acb40d4",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bd9ca3b633dd6b4d0c3235f2173788c8c1ed51f9c9d0d466778570b229100f52dc45f57634231b9cc0c901deac6545a96fbcdcee7b792e77e98bb276e576b46b24bdd5f457212621fa004c2a930bd1ff7429527f828366db"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:29:56.698549961Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:29:56.377Z",
+    "trace": "projects/omega-scope-507518-s3/traces/b5425c62b8a8ea5ffb79330ffdf2c619"
+  },
+  {
+    "insertId": "6af15a54000064ca14ceacf8",
+    "jsonPayload": {
+      "confidence": 1,
+      "event": "predict",
+      "filename": "episode_healthy.json",
+      "first_fault_cycle": null,
+      "healthy": true,
+      "in_distribution": true,
+      "inference_ms": 88.17,
+      "label": "Healthy / Normal Operation",
+      "logger": "converteriq",
+      "message": "predict",
+      "model_backend": "cnn",
+      "model_version": "cnn-k5-a040-T1.14-582389c0",
+      "n_cycles": 40,
+      "request_id": "05477782d11c458e",
+      "revision": "converter-iq-api-00001-7pf",
+      "service": "converter-iq-api"
+    },
+    "labels": {
+      "app": "converter-iq",
+      "backend": "cnn",
+      "instanceId": "00e8a408bd9ca3b633dd6b4d0c3235f2173788c8c1ed51f9c9d0d466778570b229100f52dc45f57634231b9cc0c901deac6545a96fbcdcee7b792e77e98bb276e576b46b24bdd5f457212621fa004c2a930bd1ff7429527f828366db"
+    },
+    "logName": "projects/omega-scope-507518-s3/logs/run.googleapis.com%2Fstdout",
+    "receiveTimestamp": "2026-11-09T05:29:56.035124667Z",
+    "resource": {
+      "labels": {
+        "configuration_name": "converter-iq-api",
+        "location": "us-central1",
+        "project_id": "omega-scope-507518-s3",
+        "revision_name": "converter-iq-api-00001-7pf",
+        "service_name": "converter-iq-api"
+      },
+      "type": "cloud_run_revision"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-11-09T05:29:56.026Z",
+    "trace": "projects/omega-scope-507518-s3/traces/0aa7cc2e9e98f1e3ef7193f86ca4de99"
+  }
+]
