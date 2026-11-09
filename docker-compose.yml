@@ -85,5 +85,14 @@ services:
       - ./ml/data:/ml/data
     entrypoint: ["python", "modeling/inference.py", "--model", "data/processed/final_cnn_k5_alpha040.keras", "--scale", "data/processed/channel_scale.npy"]
 
+
+  ml-evaluate:
+    build: ./ml
+    profiles: ["ml"]
+    volumes:
+      - ./ml/data:/ml/data
+    entrypoint: ["python", "modeling/evaluate.py"]
+    command: ["--data-dir", "data/processed", "--temperature", "1.1395"]
+
 volumes:
   chroma-data:

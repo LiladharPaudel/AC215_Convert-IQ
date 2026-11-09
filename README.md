@@ -44,6 +44,25 @@ per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
 `reports/` and the mock-up.
 
 
+## Changes since Milestone 2
+
+Everything below is new or changed on the `milestone3` branch relative to the graded `milestone2` commit.
+Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pending** = not yet started.
+
+| Area | Change | Where | Status |
+|---|---|---|---|
+| Data versioning | DVC with a GCS remote (`gs://omega-scope-507518-s3-convert-iq`): raw data, processed arrays and the trained model tracked by DVC; git holds pointers and `dvc.lock`; `dvc.yaml` stages preprocess → baselines / train → evaluate; `dvc metrics show` reads preprocessing counts, baseline scores and test metrics | `dvc.yaml`, `dvc.lock`, `ml/data/id_mea_2.json.dvc`, `setup_dvc.sh`, README "Data versioning" | done |
+| Model evaluation | New `evaluate.py` stage: held-out test metrics (accuracy, balanced accuracy, macro-F1, NLL, ECE) for raw and temperature-scaled probabilities; reproduces the notebook exactly (macro-F1 0.657, ECE 0.056 → 0.053 at T = 1.1395) | `ml/modeling/evaluate.py`, `ml/data/processed/test_metrics.json`, compose service `ml-evaluate` | done |
+| Model calibration + mapping | Temperature scaling fit on validation; 48 fault codes → 8 product categories with tests; reliability diagrams; OOD study (MSP vs energy on simulated sensor dropout) | `ml/modeling/inference.py`, `fault_mapping.{py,json}`, `ml/ms3/`, `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md` | done |
+| Serverless training | Vertex AI Custom Job runs the `ml` image from Artifact Registry with data in GCS; one successful run (`9125539218792120320`) | `ml/vertex/train_job.yaml`, `ml/vertex/submit_train_job.sh`, `docs/ms3/vertex-job*.{png,yaml}` | done |
+| ML workflow | Vertex AI Pipeline (KFP v2): preprocess → baselines, preprocess → train → evaluate; 4/4 steps succeeded (`convert-iq-training-20261106213559`) | `ml/pipeline/pipeline.py`, `pipeline.json`, `run_pipeline_vertex.sh`, `docs/ms3/vertex-pipeline.png` | done |
+| Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring" | code done; dashboard pending Cloud Run |
+| Experiment tracking | W&B logging in the training scripts; one logged run on Vertex | `ml/modeling/train_final_cnn.py`, `train_baselines.py`, `docs/ms3/wandb-run.png` | pending |
+| Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/main.py`, `backend/app/model.py`, frontend components, `backend/app/rag/config.py` | in PR |
+| Serverless deployment | Backend on Cloud Run with model fetched from GCS at startup; deploy/redeploy script and docs | `deploy_backend_cloudrun.sh`, `README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | in PR |
+| API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
+| Repo hygiene | `.gitattributes` line-ending normalisation; `ml/.gcloudignore` for small Cloud Build uploads; `main` fast-forwarded to the MS2 graded state; `milestone3` integration branch | root, `ml/` | done |
+
 ## Run it locally
 
 Backend (Python 3.11+):
@@ -171,6 +190,125 @@ chunking strategies, logs and the end-to-end example.
 - API container log: [`docs/evidence/api.log`](docs/evidence/api.log)
 - RAG pipeline logs: [`backend/rag_data/outputs/logs/`](backend/rag_data/outputs/logs/); end-to-end retrieval example: [`backend/rag_data/outputs/example-retrieval.md`](backend/rag_data/outputs/example-retrieval.md)
 - Demo video (upload, diagnosis, assistant explanation): https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt
+
+## Data versioning (DVC + GCS)
+
+Raw data, processed arrays and the trained model are tracked with DVC; git holds only pointers
+(`ml/data/id_mea_2.json.dvc`, `dvc.lock`) and the remote is `gs://<bucket>/dvc`.
+
+| Artifact | How it is versioned |
+|---|---|
+| `ml/data/id_mea_2.json` (raw, 608 MB) | `dvc add`; pointer in git |
+| `ml/data/processed/*.npy`, manifests, `channel_scale.npy` | outputs of the `preprocess` stage in `dvc.yaml` |
+| `ml/data/processed/final_cnn_k5_alpha040.keras` | output of the `train` stage |
+| `preprocess_summary.json`, `baseline_results.json`, `test_metrics.json` | DVC metrics, kept in git (`cache: false`) |
+
+```bash
+# first time on a machine
+uv tool install "dvc[gs]" --python 3.11
+gcloud auth application-default login
+dvc pull                       # fetch raw data, arrays and model from GCS
+
+# work
+dvc repro                      # re-run only stages whose inputs changed (each stage is a docker compose job)
+dvc dag                        # preprocess -> baselines, preprocess -> train -> evaluate
+dvc metrics show               # preprocess counts + baseline scores
+dvc push                       # upload new outputs after a run
+
+# a snapshot = a git commit; to reproduce one
+git checkout <commit> && dvc checkout
+```
+
+The backend never trains; it loads the DVC-tracked model (`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras.dvc`
+or the same object from the bucket at startup). Retraining is `dvc repro train`, then commit `dvc.lock` and `dvc push`.
+
+## Serverless training on Vertex AI
+
+Training runs as a **Vertex AI Custom Job** using the same `ml` image we run locally, so the cloud run
+and `docker compose run ml-train` execute identical code. Config: `ml/vertex/train_job.yaml`;
+one-command submit: `ml/vertex/submit_train_job.sh`.
+
+```bash
+bash ml/vertex/submit_train_job.sh --epochs 3     # plumbing run (~10 min)
+bash ml/vertex/submit_train_job.sh                # full 70-epoch run (~1 h on n1-standard-8)
+```
+
+The script builds and pushes the image with Cloud Build (`us-central1-docker.pkg.dev/<project>/convert-iq/ml`),
+syncs the DVC-tracked processed arrays to `gs://omega-scope-507518-s3-convert-iq/vertex/processed/`, grants the
+job's service account bucket access, and submits the job. Vertex mounts the bucket at `/gcs/<bucket>/`, so the
+training script reads and writes there unchanged; the resulting `final_cnn_k5_alpha040.keras` lands next to the data.
+
+| Setting | Value |
+|---|---|
+| Machine | `n1-standard-8`, CPU only (219k parameters; multi-GPU not applicable) |
+| Image | built from `ml/Dockerfile` by Cloud Build |
+| Data | `/gcs/omega-scope-507518-s3-convert-iq/vertex/processed` (from `dvc pull preprocess`) |
+| Service account | Compute Engine default, roles `storage.objectAdmin` on the bucket + `aiplatform.user` |
+| Tracking | W&B via `WANDB_API_KEY` env (Secret Manager) once `train_final_cnn.py` is instrumented |
+
+Monitor: `gcloud ai custom-jobs list --region=us-central1`, `gcloud ai custom-jobs stream-logs <JOB_ID> --region=us-central1`,
+or Vertex AI → Training → Custom jobs in the console. Promote a cloud-trained model: copy it to `ml/data/processed/`,
+`dvc commit train`, `dvc push`, commit `dvc.lock`.
+
+First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described in `docs/ms3/vertex-job-9125539218792120320.yaml`.
+
+## ML workflow: Vertex AI Pipelines
+
+`ml/pipeline/pipeline.py` defines a Kubeflow (KFP v2) pipeline with four container components,
+each running the `ml` image with the same command as the local compose job:
+
+```
+preprocess  (raw JSON -> split -> tensors)  ──►  baselines  (tree + forest -> baseline_results.json)
+                                            └──►  train_cnn  (1D CNN -> final_cnn_k5_alpha040.keras)  ──►  evaluate  (test metrics, raw + T=1.14)
+```
+
+```bash
+bash ml/pipeline/run_pipeline_vertex.sh --epochs 3    # quick end-to-end run
+bash ml/pipeline/run_pipeline_vertex.sh               # full 70-epoch run
+python ml/pipeline/pipeline.py                        # compile only -> ml/pipeline/pipeline.json
+```
+
+The script uploads the raw file to `gs://omega-scope-507518-s3-convert-iq/vertex/` if missing, compiles the
+pipeline to `pipeline.json`, and submits it with `google-cloud-aiplatform`. Components read and write under
+`/gcs/<bucket>/vertex/` (mounted by Vertex), so outputs land in the bucket; pipeline metadata goes to
+`gs://<bucket>/pipeline-root`. Caching is off so every run re-executes all steps. Monitor in the console:
+Vertex AI → Pipelines → Runs. The DAG mirrors `dvc dag`; DVC is the local/offline version of the same graph.
+
+First run: `convert-iq-training-20261106205732`, 3 epochs, all three steps `SUCCEEDED`.
+
+## Production monitoring
+
+The API emits **structured JSON logs** (one object per line on stdout) via `backend/app/observability.py`.
+On Cloud Run, stdout is collected by Cloud Logging and each JSON key becomes a queryable field; locally
+the same lines appear in `docker compose logs api`.
+
+| Event | Fields | When |
+|---|---|---|
+| `request` | method, path, status, latency_ms, request_id | every request except `/api/health` |
+| `predict` | label, confidence, healthy, first_fault_cycle, n_cycles, in_distribution, inference_ms, model_version, filename | each `/api/predict` |
+| `explain` | label, confidence, k, n_passages, best_distance, generation_model, latency_ms, answer_chars | each `/api/rag/explain` |
+| `explain_error` | label, error | Vertex/Chroma failures (severity ERROR) |
+| `error` | method, path, stack_trace | unhandled exceptions (severity ERROR); client gets 500 + request_id |
+
+Every line carries `request_id` (from `X-Request-ID` or generated, echoed in the response header), `service`,
+`revision`, and on Cloud Run `logging.googleapis.com/trace`, so one request's lines group together.
+
+**Where to look.** Cloud Logging → Logs Explorer, resource *Cloud Run Revision*, service `converter-iq-api`:
+
+```
+jsonPayload.event="predict"                        # every diagnosis with its verdict and confidence
+jsonPayload.event="request" AND jsonPayload.latency_ms > 2000
+severity>=ERROR
+jsonPayload.event="explain" AND jsonPayload.best_distance > 0.4   # weak retrieval
+```
+
+**Metrics and dashboard.** Two log-based metrics (`api_request_latency_ms` as a distribution on
+`jsonPayload.latency_ms`, `api_errors` counting `severity>=ERROR`) feed a Cloud Monitoring dashboard
+with p50/p95 latency, request rate by path, error count, and the distribution of `confidence` on
+`predict` events (a drift signal: if calibrated confidence shifts, inputs have changed). Dashboard JSON:
+`docs/ms3/monitoring-dashboard.json`; screenshot: `docs/ms3/monitoring-dashboard.png`.
+
+Locally: `docker compose logs -f api | grep '"event": "predict"'`.
 
 ## Model in the backend: stand-in now, trained CNN in Milestone 3
 

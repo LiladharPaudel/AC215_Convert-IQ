@@ -1,0 +1,267 @@
+{
+  "components": {
+    "comp-baselines": {
+      "executorLabel": "exec-baselines",
+      "inputDefinitions": {
+        "parameters": {
+          "data_dir": {
+            "parameterType": "STRING"
+          }
+        }
+      }
+    },
+    "comp-evaluate": {
+      "executorLabel": "exec-evaluate",
+      "inputDefinitions": {
+        "parameters": {
+          "data_dir": {
+            "parameterType": "STRING"
+          },
+          "temperature": {
+            "parameterType": "NUMBER_DOUBLE"
+          }
+        }
+      }
+    },
+    "comp-preprocess": {
+      "executorLabel": "exec-preprocess",
+      "inputDefinitions": {
+        "parameters": {
+          "data_dir": {
+            "parameterType": "STRING"
+          }
+        }
+      }
+    },
+    "comp-train-cnn": {
+      "executorLabel": "exec-train-cnn",
+      "inputDefinitions": {
+        "parameters": {
+          "data_dir": {
+            "parameterType": "STRING"
+          },
+          "epochs": {
+            "parameterType": "NUMBER_INTEGER"
+          }
+        }
+      }
+    }
+  },
+  "deploymentSpec": {
+    "executors": {
+      "exec-baselines": {
+        "container": {
+          "args": [
+            "--data-dir",
+            "{{$.inputs.parameters['data_dir']}}/processed",
+            "--output",
+            "{{$.inputs.parameters['data_dir']}}/processed/baseline_results.json"
+          ],
+          "command": [
+            "python",
+            "modeling/train_baselines.py"
+          ],
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 8.0,
+            "memoryLimit": 30.0,
+            "resourceCpuLimit": "8",
+            "resourceMemoryLimit": "30G"
+          }
+        }
+      },
+      "exec-evaluate": {
+        "container": {
+          "args": [
+            "--data-dir",
+            "{{$.inputs.parameters['data_dir']}}/processed",
+            "--temperature",
+            "{{$.inputs.parameters['temperature']}}"
+          ],
+          "command": [
+            "python",
+            "modeling/evaluate.py"
+          ],
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 4.0,
+            "memoryLimit": 16.0,
+            "resourceCpuLimit": "4",
+            "resourceMemoryLimit": "16G"
+          }
+        }
+      },
+      "exec-preprocess": {
+        "container": {
+          "args": [
+            "--raw",
+            "{{$.inputs.parameters['data_dir']}}/id_mea_2.json"
+          ],
+          "command": [
+            "python",
+            "-m",
+            "src.preprocess"
+          ],
+          "env": [
+            {
+              "name": "ML_DATA_DIR",
+              "value": "/gcs/omega-scope-507518-s3-convert-iq/vertex"
+            }
+          ],
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 8.0,
+            "memoryLimit": 30.0,
+            "resourceCpuLimit": "8",
+            "resourceMemoryLimit": "30G"
+          }
+        }
+      },
+      "exec-train-cnn": {
+        "container": {
+          "args": [
+            "--data-dir",
+            "{{$.inputs.parameters['data_dir']}}/processed",
+            "--epochs",
+            "{{$.inputs.parameters['epochs']}}"
+          ],
+          "command": [
+            "python",
+            "modeling/train_final_cnn.py"
+          ],
+          "env": [
+            {
+              "name": "PYTHONUNBUFFERED",
+              "value": "1"
+            }
+          ],
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest",
+          "resources": {
+            "cpuLimit": 8.0,
+            "memoryLimit": 30.0,
+            "resourceCpuLimit": "8",
+            "resourceMemoryLimit": "30G"
+          }
+        }
+      }
+    }
+  },
+  "pipelineInfo": {
+    "description": "ConverterIQ: preprocess, baselines, 1D CNN training, evaluation",
+    "name": "convert-iq-training"
+  },
+  "root": {
+    "dag": {
+      "tasks": {
+        "baselines": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-baselines"
+          },
+          "dependentTasks": [
+            "preprocess"
+          ],
+          "inputs": {
+            "parameters": {
+              "data_dir": {
+                "componentInputParameter": "data_dir"
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "baselines"
+          }
+        },
+        "evaluate": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-evaluate"
+          },
+          "dependentTasks": [
+            "train-cnn"
+          ],
+          "inputs": {
+            "parameters": {
+              "data_dir": {
+                "componentInputParameter": "data_dir"
+              },
+              "temperature": {
+                "componentInputParameter": "temperature"
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "evaluate"
+          }
+        },
+        "preprocess": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-preprocess"
+          },
+          "inputs": {
+            "parameters": {
+              "data_dir": {
+                "componentInputParameter": "data_dir"
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "preprocess"
+          }
+        },
+        "train-cnn": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-train-cnn"
+          },
+          "dependentTasks": [
+            "preprocess"
+          ],
+          "inputs": {
+            "parameters": {
+              "data_dir": {
+                "componentInputParameter": "data_dir"
+              },
+              "epochs": {
+                "componentInputParameter": "epochs"
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "train-cnn"
+          }
+        }
+      }
+    },
+    "inputDefinitions": {
+      "parameters": {
+        "data_dir": {
+          "defaultValue": "/gcs/omega-scope-507518-s3-convert-iq/vertex",
+          "isOptional": true,
+          "parameterType": "STRING"
+        },
+        "epochs": {
+          "defaultValue": 70.0,
+          "isOptional": true,
+          "parameterType": "NUMBER_INTEGER"
+        },
+        "temperature": {
+          "defaultValue": 1.1395,
+          "isOptional": true,
+          "parameterType": "NUMBER_DOUBLE"
+        }
+      }
+    }
+  },
+  "schemaVersion": "2.1.0",
+  "sdkVersion": "kfp-2.18.0"
+}

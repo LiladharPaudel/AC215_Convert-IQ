@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "taxonomy": "converteriq_product_8_including_healthy",
+  "notes": [
+    "Fault IDs 1-47 grounded in the user-provided Fault Categories table; ID 0 is nominal/healthy as described in the associated paper.",
+    "Product taxonomy decision: merge original fault ID 12 (grid impedance variation) with IDs 20-31 (grid voltage/frequency/phase disturbances).",
+    "This is a semantic product grouping, not the paper\u2019s UMAP hybrid clusters.",
+    "Requires validation that CNN output columns 0-47 correspond directly to original id_error values 0-47."
+  ],
+  "groups": [
+    {
+      "product_id": 0,
+      "key": "healthy",
+      "label": "Healthy / Normal Operation",
+      "fault_ids": [
+        0
+      ]
+    },
+    {
+      "product_id": 1,
+      "key": "ac_grid_short_circuit",
+      "label": "AC Grid Short Circuit",
+      "fault_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "product_id": 2,
+      "key": "grid_phase_disconnection",
+      "label": "Grid Phase Disconnection",
+      "fault_ids": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "product_id": 3,
+      "key": "grid_disturbance",
+      "label": "Grid Disturbance",
+      "fault_ids": [
+        12,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ]
+    },
+    {
+      "product_id": 4,
+      "key": "harmonic_distortion",
+      "label": "Harmonic Distortion",
+      "fault_ids": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38
+      ]
+    },
+    {
+      "product_id": 5,
+      "key": "dc_bus_voltage_abnormality",
+      "label": "DC Bus Voltage Abnormality",
+      "fault_ids": [
+        39,
+        40,
+        41
+      ]
+    },
+    {
+      "product_id": 6,
+      "key": "dc_bus_short_circuit",
+      "label": "DC Bus Short Circuit",
+      "fault_ids": [
+        42,
+        43,
+        44,
+        45
+      ]
+    },
+    {
+      "product_id": 7,
+      "key": "igbt_driver_fault",
+      "label": "IGBT / Driver Fault",
+      "fault_ids": [
+        46,
+        47
+      ]
+    }
+  ]
+}

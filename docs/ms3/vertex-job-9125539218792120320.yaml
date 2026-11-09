@@ -1,0 +1,29 @@
+createTime: '2026-11-06T07:46:28.362236Z'
+displayName: convert-iq-cnn-train-20261105-234626
+endTime: '2026-11-06T07:58:26Z'
+jobSpec:
+  serviceAccount: 201684242028-compute@developer.gserviceaccount.com
+  workerPoolSpecs:
+  - containerSpec:
+      args:
+      - --data-dir
+      - /gcs/omega-scope-507518-s3-convert-iq/vertex/processed
+      - --epochs
+      - '3'
+      command:
+      - python
+      - modeling/train_final_cnn.py
+      env:
+      - name: PYTHONUNBUFFERED
+        value: '1'
+      imageUri: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml:latest
+    diskSpec:
+      bootDiskSizeGb: 100
+      bootDiskType: pd-ssd
+    machineSpec:
+      machineType: n1-standard-8
+    replicaCount: '1'
+name: projects/201684242028/locations/us-central1/customJobs/9125539218792120320
+startTime: '2026-11-06T07:56:55Z'
+state: JOB_STATE_SUCCEEDED
+updateTime: '2026-11-06T07:58:39.693929Z'

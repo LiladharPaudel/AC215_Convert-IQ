@@ -1,0 +1,188 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: docker compose run --build --rm ml-preprocess
+    deps:
+    - path: ml/data/id_mea_2.json
+      hash: md5
+      md5: b6396f4366d50e9402ab3badc7b4748a
+      size: 608460737
+      isexec: true
+    - path: ml/src/common.py
+      hash: md5
+      md5: 98a6f95f32b0f410075dca4fc12fcf52
+      size: 1431
+      isexec: true
+    - path: ml/src/preprocess.py
+      hash: md5
+      md5: 026cc5e17450b6dcdb20543b2c76fa28
+      size: 7237
+      isexec: true
+    outs:
+    - path: ml/data/processed/X_test.npy
+      hash: md5
+      md5: c39fc009f90ed00af501b9ef0df0cea9
+      size: 13833488
+      isexec: true
+    - path: ml/data/processed/X_train.npy
+      hash: md5
+      md5: aa9f40eb94ad896954d62d22fa742c0c
+      size: 64856528
+      isexec: true
+    - path: ml/data/processed/X_val.npy
+      hash: md5
+      md5: 43e9765787ecb86a3c88a34ae11ea763
+      size: 13974608
+      isexec: true
+    - path: ml/data/processed/channel_scale.npy
+      hash: md5
+      md5: 37d72b55f1a87d684be259b2df8486de
+      size: 140
+      isexec: true
+    - path: ml/data/processed/model_manifest.csv
+      hash: md5
+      md5: 03a267f8db4211d69d6df5ee4085c109
+      size: 21712807
+      isexec: true
+    - path: ml/data/processed/preprocess_summary.json
+      hash: md5
+      md5: 52dbd5684ccb37da51922317b817007b
+      size: 276
+      isexec: true
+    - path: ml/data/processed/split_manifest.csv
+      hash: md5
+      md5: f6bc015d2e350b516d2aa0fd51952cfb
+      size: 21765691
+      isexec: true
+    - path: ml/data/processed/y_test.npy
+      hash: md5
+      md5: 97959fbebe943022c0f14d4e9a800639
+      size: 230684
+      isexec: true
+    - path: ml/data/processed/y_train.npy
+      hash: md5
+      md5: 160d583b204c05dcdb063de6b9202c87
+      size: 1081068
+      isexec: true
+    - path: ml/data/processed/y_val.npy
+      hash: md5
+      md5: 1cc3509c91dd9356293a107221106523
+      size: 233036
+      isexec: true
+  baselines:
+    cmd: docker compose run --rm ml-baselines
+    deps:
+    - path: ml/data/processed/X_test.npy
+      hash: md5
+      md5: c39fc009f90ed00af501b9ef0df0cea9
+      size: 13833488
+      isexec: true
+    - path: ml/data/processed/X_train.npy
+      hash: md5
+      md5: aa9f40eb94ad896954d62d22fa742c0c
+      size: 64856528
+      isexec: true
+    - path: ml/data/processed/X_val.npy
+      hash: md5
+      md5: 43e9765787ecb86a3c88a34ae11ea763
+      size: 13974608
+      isexec: true
+    - path: ml/data/processed/y_test.npy
+      hash: md5
+      md5: 97959fbebe943022c0f14d4e9a800639
+      size: 230684
+      isexec: true
+    - path: ml/data/processed/y_train.npy
+      hash: md5
+      md5: 160d583b204c05dcdb063de6b9202c87
+      size: 1081068
+      isexec: true
+    - path: ml/data/processed/y_val.npy
+      hash: md5
+      md5: 1cc3509c91dd9356293a107221106523
+      size: 233036
+      isexec: true
+    - path: ml/modeling/train_baselines.py
+      hash: md5
+      md5: 3bb6c4e6ec97f7a95c493e64db21ea2b
+      size: 2673
+      isexec: true
+    outs:
+    - path: ml/modeling/baseline_results.json
+      hash: md5
+      md5: 6b448f141ddb08a57f360ffc35a8d4cf
+      size: 422
+      isexec: true
+  train:
+    cmd: docker compose run --rm ml-train
+    deps:
+    - path: ml/data/processed/X_train.npy
+      hash: md5
+      md5: aa9f40eb94ad896954d62d22fa742c0c
+      size: 64856528
+      isexec: true
+    - path: ml/data/processed/X_val.npy
+      hash: md5
+      md5: 43e9765787ecb86a3c88a34ae11ea763
+      size: 13974608
+      isexec: true
+    - path: ml/data/processed/channel_scale.npy
+      hash: md5
+      md5: 37d72b55f1a87d684be259b2df8486de
+      size: 140
+      isexec: true
+    - path: ml/data/processed/y_train.npy
+      hash: md5
+      md5: 160d583b204c05dcdb063de6b9202c87
+      size: 1081068
+      isexec: true
+    - path: ml/data/processed/y_val.npy
+      hash: md5
+      md5: 1cc3509c91dd9356293a107221106523
+      size: 233036
+      isexec: true
+    - path: ml/modeling/train_final_cnn.py
+      hash: md5
+      md5: a96e9955bb7c74551f0c2cefdea0f490
+      size: 5764
+      isexec: true
+    outs:
+    - path: ml/data/processed/final_cnn_k5_alpha040.keras
+      hash: md5
+      md5: 582389c07f2c9cb0d450f0ff12f00b9e
+      size: 2667830
+      isexec: true
+  evaluate:
+    cmd: docker compose run --rm ml-evaluate
+    deps:
+    - path: ml/data/processed/X_test.npy
+      hash: md5
+      md5: c39fc009f90ed00af501b9ef0df0cea9
+      size: 13833488
+      isexec: true
+    - path: ml/data/processed/channel_scale.npy
+      hash: md5
+      md5: 37d72b55f1a87d684be259b2df8486de
+      size: 140
+      isexec: true
+    - path: ml/data/processed/final_cnn_k5_alpha040.keras
+      hash: md5
+      md5: 582389c07f2c9cb0d450f0ff12f00b9e
+      size: 2667830
+      isexec: true
+    - path: ml/data/processed/y_test.npy
+      hash: md5
+      md5: 97959fbebe943022c0f14d4e9a800639
+      size: 230684
+      isexec: true
+    - path: ml/modeling/evaluate.py
+      hash: md5
+      md5: 0e5b8763b5c70a152e4638a8fd72a3bc
+      size: 3663
+      isexec: true
+    outs:
+    - path: ml/data/processed/test_metrics.json
+      hash: md5
+      md5: 87f5b9bddc5142e1e5d19c5c5cad1826
+      size: 611
+      isexec: true

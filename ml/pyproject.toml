@@ -12,6 +12,8 @@ dependencies = [
     "matplotlib",
     "orjson",
     "tensorflow-cpu>=2.16",
+    "wandb",
+    "google-cloud-secret-manager",
 ]
 
 [tool.uv]
