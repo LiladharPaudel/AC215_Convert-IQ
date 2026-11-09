@@ -8,18 +8,19 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> Milestone 2. The backend serves a rule-based *stand-in* classifier
-> behind the same API contract the 1-D CNN will use, so the frontend and the
-> deployment pipeline can be built and tested now.
+> Milestone 3, in progress. The backend serves the calibrated 1-D CNN with
+> `MODEL_BACKEND=cnn` (the Cloud Run image) and a rule-based model otherwise (the
+> local `docker compose` default, and the fallback if the CNN cannot load).
 
 ```
 AC215_Convert-IQ/
-├── backend/            FastAPI service container: parsing, features, stand-in model, RAG
+├── backend/            FastAPI service container: parsing, features, CNN and rules backends, RAG
 │   ├── app/
 │   │   ├── main.py     routes: /health, /model, /predict, /predict/image, /rag/*
 │   │   ├── parsing.py  JSON / CSV episode readers
 │   │   ├── features.py RMS, unbalance, distortion per cycle
-│   │   ├── model.py    rule-based classifier (swap for the CNN here)
+│   │   ├── serving.py  startup loader: MODEL_BACKEND=cnn|rules, fallback to rules
+│   │   ├── model.py    rule-based classifier
 │   │   ├── schemas.py  request / response models
 │   │   └── rag/        RAG pipeline: chunk, embed, ChromaDB, Gemini (see rag/README.md)
 │   ├── rag_data/       knowledge-base corpus + pipeline outputs and logs
@@ -312,7 +313,7 @@ Locally: `docker compose logs -f api | grep '"event": "predict"'`.
 
 ## Deployment: Cloud Run
 
-The backend runs on Cloud Run as service `converter-iq-api` in `us-central1`. Image:
+The backend deploys to Cloud Run as service `converter-iq-api` in `us-central1`. Image:
 `us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend`. All deployment files live in
 `mlops/`; the local `docker compose` stack is unchanged. Full details: [`mlops/README_DEPLOY.md`](mlops/README_DEPLOY.md).
 
@@ -334,33 +335,31 @@ bash mlops/deploy_backend_cloudrun.sh --backend rules    # rules-only, fastest p
 bash mlops/deploy_backend_cloudrun.sh --local            # build with local Docker instead of Cloud Build
 bash mlops/deploy_backend_cloudrun.sh --skip-build --tag <tag>   # redeploy an existing image
 
-# verify (writes docs/ms3/cloud-run-curl.txt; screenshot: docs/ms3/cloud-run-curl.png)
+# verify: fails on a bad response or the wrong backend (add --backend rules after a rules deploy)
+# on a pass, writes docs/ms3/cloud-run-curl.txt (screenshot: docs/ms3/cloud-run-curl.png)
 bash mlops/smoke_test.sh
 ```
 
 Roll back: `gcloud run services update-traffic converter-iq-api --region us-central1 --to-revisions <REVISION>=100`.
 Logs: the structured events described under "Production monitoring" appear in Cloud Logging for this service.
 
-## Model in the backend: stand-in now, trained CNN in Milestone 3
+## Model in the backend
 
-The backend container never trains anything. In Milestone 2 it serves the rule-based stand-in
-(`rules-v0`) behind the final API contract. The 1D CNN is trained offline in the `ml` container and
-its artifact (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`) is committed;
-`ml/modeling/inference.py` already wraps it. In Milestone 3 `backend/app/model.py` loads that
-artifact at startup, so deployment consumes the trained model and retraining stays a separate,
-manual job. See `ml/README.md`, "Deployment contract".
+The backend container never trains anything. `backend/app/serving.py` picks one backend at startup:
 
-## Swapping in the real model
+- `MODEL_BACKEND=cnn`: the 1D CNN, trained offline in the `ml` container and versioned with DVC
+  (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`), served through
+  `ml/modeling/inference.py` and `fault_mapping.py` as 8 product categories.
+- `MODEL_BACKEND=rules`, or unset: the rule-based model in `backend/app/model.py` (`rules-v0`).
 
-`backend/app/model.py` exposes one function, `classify(window) -> Prediction`.
-Replace the rule block with a call into the trained CNN (ONNX / TorchScript),
-keep the return type, and nothing else changes.
+If the CNN cannot load, the service falls back to rules and reports `model_backend="rules"` in every
+response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployment contract".
 
 ## Roadmap
 
 1. Data processing + web interface — Oct 11
-2. Containerised model, basic mock-up — Oct 20  ← this
-3. Integrate model into running system — Nov 12
+2. Containerised model, basic mock-up — Oct 20
+3. Integrate model into running system — Nov 12  ← this
 4. User-ready interface + screening, photo ingestion — Nov 22
 5. Deployment-ready, no bugs — Dec 1
 6. Kubernetes deployment + showcase — Dec 10

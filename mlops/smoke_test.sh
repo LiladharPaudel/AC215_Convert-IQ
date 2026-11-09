@@ -30,7 +30,8 @@ TMP=mlops/.build/smoke                  # relative paths work for Git Bash and W
 mkdir -p "$(dirname "$OUT")" "$TMP"
 
 PY=""
-for c in python3 python; do "$c" -c 1 >/dev/null 2>&1 && { PY=$c; break; }; done
+# Git Bash often has no python on PATH; the one gcloud uses (CLOUDSDK_PYTHON) is fine too.
+for c in python3 python "${CLOUDSDK_PYTHON:-}"; do [ -n "$c" ] && "$c" -c 1 >/dev/null 2>&1 && { PY=$c; break; }; done
 [ -n "$PY" ] || { echo "python is required to check the responses" >&2; exit 2; }
 
 # http <output file> <curl args...>: prints the status code. 300 s matches the service timeout (cold start).

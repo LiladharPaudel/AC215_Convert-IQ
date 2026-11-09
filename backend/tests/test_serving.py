@@ -134,6 +134,13 @@ def test_rules_response_carries_new_fields():
     assert body["cycles"][0]["fault_id"] is None
 
 
+def test_rag_prompt_names_every_label_of_both_backends():
+    from app.rag.config import SYSTEM_PROMPT
+    prompt = " ".join(SYSTEM_PROMPT.split())                   # the prompt wraps lines
+    for label in [*serving.RulesBackend.classes, *(g["label"] for g in MAPPING["groups"])]:
+        assert label in prompt, label
+
+
 def test_real_cnn_artifact(monkeypatch):
     """Loads the DVC model for real. Skipped unless TensorFlow and `dvc pull` artifacts are present."""
     pytest.importorskip("tensorflow")
