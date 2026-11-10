@@ -58,7 +58,7 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 | Serverless training | Vertex AI Custom Job runs the `ml` image from Artifact Registry with data in GCS; one successful run (`9125539218792120320`) | `ml/vertex/train_job.yaml`, `ml/vertex/submit_train_job.sh`, `docs/ms3/vertex-job*.{png,yaml}` | done |
 | ML workflow | Vertex AI Pipeline (KFP v2): preprocess → baselines, preprocess → train → evaluate; 4/4 steps succeeded (`convert-iq-training-20261106213559`) | `ml/pipeline/pipeline.py`, `pipeline.json`, `run_pipeline_vertex.sh`, `docs/ms3/vertex-pipeline.png` | done |
 | Production monitoring | Structured JSON logging in the API (request, predict, explain, error events with request ids and Cloud Run trace correlation); Cloud Logging queries and dashboard documented | `backend/app/observability.py`, `backend/tests/test_observability.py`, README "Production monitoring", `docs/ms3/monitoring-dashboard.{json,png}`, `docs/ms3/cloud-logging-predict-events.json` | done |
-| Experiment tracking | W&B logging in training, baselines and evaluation (opt-in via `WANDB_API_KEY`; key from Secret Manager on Vertex); one logged run on Vertex | `ml/modeling/wandb_tracking.py`, `train_final_cnn.py`, `train_baselines.py`, `evaluate.py`, `docs/ms3/wandb-run.png` | code done; Vertex evidence run pending |
+| Experiment tracking | W&B logging in training, baselines and evaluation (opt-in via `WANDB_API_KEY`; key from Secret Manager on Vertex); one logged run on Vertex | `ml/modeling/wandb_tracking.py`, `train_final_cnn.py`, `train_baselines.py`, `evaluate.py`, `docs/ms3/wandb-run.png` | done; Vertex AI training and evaluation runs verified in W&B|
 | Model in the backend | `/api/predict` served by the calibrated CNN (loaded from the DVC-tracked artifact at startup) instead of the rule-based stand-in; `MODEL_BACKEND=cnn\|rules` fallback; UI, schemas and RAG prompt migrated to the 8 product categories | `backend/app/serving.py`, `backend/app/main.py`, `backend/app/rag/config.py`, `backend/tests/test_serving.py` | done (backend); frontend label patch in progress |
 | Serverless deployment | Backend on Cloud Run (`converter-iq-api`, us-central1); image built by Cloud Build with the model pulled from DVC at build time and verified against `dvc.lock`; one deploy/redeploy script; smoke test | `mlops/deploy_backend_cloudrun.sh`, `mlops/Dockerfile.cloudrun`, `mlops/cloudbuild.yaml`, `mlops/README_DEPLOY.md`, `docs/ms3/cloud-run-curl.png` | done, live at https://converter-iq-api-2ceexqz75q-uc.a.run.app |
 | API docs + tests | `API.md` with endpoints, examples and `curl` against the live URL; tests for the CNN path; integration test against Cloud Run | `backend/API.md`, `backend/tests/` | pending |
@@ -214,7 +214,7 @@ chunking strategies, logs and the end-to-end example.
 - Vertex AI Custom Job (training in the cloud): `docs/ms3/vertex-job-9125539218792120320.yaml`
 - Vertex AI Pipeline, 4/4 steps succeeded: `docs/ms3/vertex-pipeline.png`
 - Monitoring: `docs/ms3/monitoring-dashboard.png`, dashboard definition `docs/ms3/monitoring-dashboard.json`, structured `predict` events from Cloud Logging `docs/ms3/cloud-logging-predict-events.json`
-- Experiment tracking: `docs/ms3/wandb-run.png` (W&B run page of the Vertex training run) — _pending the evidence run_
+- Experiment tracking: [W&B training run](docs/ms3/wandb-run.png) and [W&B evaluation run](docs/ms3/wandb-evaluation.png) — both completed and verified.
 - Model reliability (calibration, OOD study): `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md`
 
 ## Data versioning (DVC + GCS)
@@ -277,6 +277,15 @@ or Vertex AI → Training → Custom jobs in the console. Promote a cloud-traine
 `dvc commit train`, `dvc push`, commit `dvc.lock`.
 
 First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described in `docs/ms3/vertex-job-9125539218792120320.yaml`.
+
+**W&B experiment tracking (MS3).** The CNN training and evaluation workflows were successfully executed on Vertex AI and logged to the team's W&B project (`chingc28-harvard-university/converter-iq`, group `vertex`).
+
+- **Training:** Vertex Custom Job `1440500497428512768`; W&B run `wise-shape-1` (Finished). Completed 70 epochs, with best validation macro-F1 of **0.6567** at epoch 65. Training curves and the CNN model artifact were recorded in W&B. Evidence: [`wandb-run.png`](docs/ms3/wandb-run.png).
+- **Evaluation:** Vertex Custom Job `160053236185694208`; W&B run `restful-capybara-2` (Finished). Evaluated 57,639 held-out test samples, achieving **79.64% accuracy** and **0.6557 macro-F1**. Raw and temperature-scaled test metrics were recorded in W&B. Evidence: [`wandb-evaluation.png`](docs/ms3/wandb-evaluation.png).
+- **Calibration limitation:** Temperature scaling with T = 1.1395, fitted on the earlier frozen CNN, did not improve calibration for this newly trained model. Test ECE-15 increased from 0.05379 to 0.05572, and NLL increased from 0.38231 to 0.38557. Recalibration would require fitting a new temperature on the new model's validation predictions.
+
+Both Vertex AI Custom Jobs completed successfully.
+
 
 ## ML workflow: Vertex AI Pipelines
 
