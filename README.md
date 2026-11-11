@@ -224,7 +224,7 @@ chunking strategies, logs and the end-to-end example.
 - Vertex AI Custom Job (training in the cloud): `docs/ms3/vertex-job-9125539218792120320.yaml`
 - Vertex AI Pipeline, 4/4 steps succeeded: `docs/ms3/vertex-pipeline.png`
 - Monitoring: `docs/ms3/monitoring-dashboard.png`, dashboard definition `docs/ms3/monitoring-dashboard.json`, structured `predict` events from Cloud Logging `docs/ms3/cloud-logging-predict-events.json`
-- Experiment tracking: [W&B training run](docs/ms3/wandb-run.png) and [W&B evaluation run](docs/ms3/wandb-evaluation.png) — both completed and verified.
+- Experiment tracking: [W&B training run](docs/ms3/wandb-run.png) and [W&B evaluation run](docs/ms3/wandb-evaluation.png) — both completed and verified; [W&B reproduction run `fine-leaf-3`](docs/ms3/wandb-run-fine-leaf-3.png) (Vertex job `872159363618308096`).
 - Web UI on the live CNN (8 categories, per-cycle timeline): [healthy](docs/ms3/frontend-cnn-healthy.jpg) (20/20 cycles healthy), [grid phase disconnection](docs/ms3/frontend-cnn-grid-phase-disconnection.jpg) (18 healthy cycles, fault first seen at cycle 19), [AC grid short circuit](docs/ms3/frontend-cnn-ac-grid-short-circuit.jpg)
 - Real sample episodes and their selection: `backend/sample_data/real_candidates/validation_report.json`
 - Model reliability (calibration, OOD study): `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md`
@@ -303,7 +303,7 @@ First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described
 **W&B experiment tracking (MS3).** The CNN training and evaluation workflows were successfully executed on Vertex AI and logged to the team's W&B project (`chingc28-harvard-university/converter-iq`, group `vertex`).
 
 - **Training:** Vertex Custom Job `1440500497428512768`; W&B run `wise-shape-1` (Finished). Completed 70 epochs, with best validation macro-F1 of **0.6567** at epoch 65. Training curves and the CNN model artifact were recorded in W&B. Evidence: [`wandb-run.png`](docs/ms3/wandb-run.png).
-- **Reproduction run:** Vertex Custom Job `872159363618308096` (Nov 11, submitted with the `gcloud ai custom-jobs create` command above); W&B run `fine-leaf-3` (Finished). 70 epochs in about 25 minutes of training (33 minutes from submission), best validation macro-F1 **0.6567** at epoch 65 and final validation accuracy 79.2 %, matching `wise-shape-1`.
+- **Reproduction run:** Vertex Custom Job `872159363618308096` (Nov 11, submitted with the `gcloud ai custom-jobs create` command above); W&B run `fine-leaf-3` (Finished). 70 epochs in about 25 minutes of training (33 minutes from submission), best validation macro-F1 **0.6567** at epoch 65 and final validation accuracy 79.2 %, matching `wise-shape-1`. Evidence: [`wandb-run-fine-leaf-3.png`](docs/ms3/wandb-run-fine-leaf-3.png).
 - **Evaluation:** Vertex Custom Job `160053236185694208`; W&B run `restful-capybara-2` (Finished). Evaluated 57,639 held-out test samples, achieving **79.64% accuracy** and **0.6557 macro-F1**. Raw and temperature-scaled test metrics were recorded in W&B. Evidence: [`wandb-evaluation.png`](docs/ms3/wandb-evaluation.png).
 - **Calibration limitation:** Temperature scaling with T = 1.1395, fitted on the earlier frozen CNN, did not improve calibration for this newly trained model. Test ECE-15 increased from 0.05379 to 0.05572, and NLL increased from 0.38231 to 0.38557. Recalibration would require fitting a new temperature on the new model's validation predictions.
 
