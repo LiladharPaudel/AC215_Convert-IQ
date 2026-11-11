@@ -268,8 +268,18 @@ one-command submit: `ml/vertex/submit_train_job.sh`.
 
 ```bash
 bash ml/vertex/submit_train_job.sh --epochs 3     # plumbing run (~10 min)
-bash ml/vertex/submit_train_job.sh                # full 70-epoch run (~1 h on n1-standard-8)
+bash ml/vertex/submit_train_job.sh                # full 70-epoch run (~25 min training, ~35-45 min end to end; the original estimate was ~1 h)
+SKIP_BUILD=1 bash ml/vertex/submit_train_job.sh   # reuse the last image; still re-stages the data
 ```
+
+To rerun training with the image and data already in the cloud (needs only gcloud access, no local data or DVC):
+
+```bash
+gcloud ai custom-jobs create --region=us-central1 --project=omega-scope-507518-s3 \
+  --display-name=convert-iq-cnn-train --config=ml/vertex/train_job.yaml
+```
+
+Use the script instead whenever the ML code or the processed data changed, so the image is rebuilt and the data re-staged.
 
 The script builds and pushes the image with Cloud Build (`us-central1-docker.pkg.dev/<project>/convert-iq/ml`),
 syncs the DVC-tracked processed arrays to `gs://omega-scope-507518-s3-convert-iq/vertex/processed/`, grants the
@@ -293,10 +303,11 @@ First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described
 **W&B experiment tracking (MS3).** The CNN training and evaluation workflows were successfully executed on Vertex AI and logged to the team's W&B project (`chingc28-harvard-university/converter-iq`, group `vertex`).
 
 - **Training:** Vertex Custom Job `1440500497428512768`; W&B run `wise-shape-1` (Finished). Completed 70 epochs, with best validation macro-F1 of **0.6567** at epoch 65. Training curves and the CNN model artifact were recorded in W&B. Evidence: [`wandb-run.png`](docs/ms3/wandb-run.png).
+- **Reproduction run:** Vertex Custom Job `872159363618308096` (Nov 11, submitted with the `gcloud ai custom-jobs create` command above); W&B run `fine-leaf-3` (Finished). 70 epochs in about 25 minutes of training (33 minutes from submission), best validation macro-F1 **0.6567** at epoch 65 and final validation accuracy 79.2 %, matching `wise-shape-1`.
 - **Evaluation:** Vertex Custom Job `160053236185694208`; W&B run `restful-capybara-2` (Finished). Evaluated 57,639 held-out test samples, achieving **79.64% accuracy** and **0.6557 macro-F1**. Raw and temperature-scaled test metrics were recorded in W&B. Evidence: [`wandb-evaluation.png`](docs/ms3/wandb-evaluation.png).
 - **Calibration limitation:** Temperature scaling with T = 1.1395, fitted on the earlier frozen CNN, did not improve calibration for this newly trained model. Test ECE-15 increased from 0.05379 to 0.05572, and NLL increased from 0.38231 to 0.38557. Recalibration would require fitting a new temperature on the new model's validation predictions.
 
-Both Vertex AI Custom Jobs completed successfully. The model these runs produced is not the one deployed:
+All three Vertex AI Custom Jobs completed successfully. The models these runs produced are not the one deployed:
 the service still serves the frozen `final_cnn_k5_alpha040.keras` pinned in `dvc.lock` with T = 1.1395. Promoting
 a retrained model means recalibrating it first, then the promote steps above.
 
