@@ -1,10 +1,14 @@
 import { useRef, useState } from 'react'
 
 const SAMPLES = [
-  { file: 'episode_phase_c_open.json', label: 'Phase C disconnection', meta: '40 cycles' },
-  { file: 'episode_harmonics.json', label: 'Harmonic distortion', meta: '40 cycles' },
-  { file: 'episode_unbalance.json', label: 'Grid unbalance', meta: '40 cycles' },
-  { file: 'episode_healthy.json', label: 'Nominal operation', meta: '40 cycles' },
+  { file: 'episode_healthy.json', label: 'Healthy / Normal Operation', meta: '20 cycles' },
+  { file: 'episode_ac_grid_short_circuit.json', label: 'AC Grid Short Circuit', meta: '30 cycles' },
+  { file: 'episode_grid_phase_disconnection.json', label: 'Grid Phase Disconnection', meta: '29 cycles' },
+  { file: 'episode_grid_disturbance.json', label: 'Grid Disturbance', meta: '29 cycles' },
+  { file: 'episode_harmonic_distortion.json', label: 'Harmonic Distortion', meta: '29 cycles' },
+  { file: 'episode_dc_bus_voltage_abnormality.json', label: 'DC Bus Voltage Abnormality', meta: '28 cycles' },
+  { file: 'episode_dc_bus_short_circuit.json', label: 'DC Bus Short Circuit', meta: '26 cycles' },
+  { file: 'episode_igbt_driver_fault.json', label: 'IGBT / Driver Fault', meta: '29 cycles' },
 ]
 
 export default function UploadZone({ onFile, onImage, busy, error, notice, model }) {
@@ -82,7 +86,7 @@ export default function UploadZone({ onFile, onImage, busy, error, notice, model
 
       <aside className="samples">
         <h3>Try a sample episode</h3>
-        <p>Short synthetic recordings in the dataset's record format.</p>
+        <p>Real Zenodo converter recordings selected from the held-out CNN test split.</p>
         <ul>
           {SAMPLES.map((s) => (
             <li key={s.file}>
