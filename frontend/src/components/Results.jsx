@@ -76,7 +76,7 @@ export default function Results({ result, onReset }) {
             {result.cycles.map((cy) => (
               <button
                 key={cy.index} type="button"
-                className={`${cy.label === 'Nominal operation' ? '' : 'fault'} ${cy.index === idx ? 'current' : ''}`}
+                className={`${(cy.healthy ?? cy.label === 'Nominal operation') ? '' : 'fault'} ${cy.index === idx ? 'current' : ''}`}
                 title={`Cycle ${cy.index + 1}: ${cy.label} (${Math.round(cy.confidence * 100)}%)`}
                 onClick={() => { setPlaying(false); setIdx(cy.index) }}
               />
