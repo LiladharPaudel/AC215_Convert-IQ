@@ -245,6 +245,7 @@ chunking strategies, logs and the end-to-end example.
 
 ## Milestone 3 evidence
 
+- Presentation (12 slides, ~15 min, with speaker notes): [`ConverterIQ_Milestone_3_Presentation.pptx`](docs/ConverterIQ_Milestone_3_Presentation.pptx)
 - Deployed service responding (public Cloud Run URL, CNN backend): `docs/ms3/cloud-run-curl.png`
 - Vertex AI Custom Job (training in the cloud): `docs/ms3/vertex-job-9125539218792120320.yaml`
 - Vertex AI Pipeline, 4/4 steps succeeded: `docs/ms3/vertex-pipeline.png`
