@@ -74,6 +74,7 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 | Deploy the service (Cloud Run config and commands) | [Deployment: Cloud Run](#deployment-cloud-run) |
 | Run the ML pipeline | [ML workflow: Vertex AI Pipelines](#ml-workflow-vertex-ai-pipelines); local equivalent in [Data versioning (DVC + GCS)](#data-versioning-dvc--gcs) |
 | Access the API (endpoints, example calls) | [API](#api) and the `curl` examples under Deployment; interactive docs at https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| API testing (unit tests and live smoke test) | [Testing](#testing) |
 | Monitoring | [Production monitoring](#production-monitoring) |
 | Evidence of a running system | [Milestone 3 evidence](#milestone-3-evidence) |
 
@@ -196,6 +197,24 @@ has no TensorFlow); to see the CNN locally, point the UI at Cloud Run with `VITE
 ```
 
 `first_fault_cycle` is 0-based: index 18 is the 19th cycle, the first of the 11 fault cycles in this episode.
+
+## Testing
+
+**Unit and API tests (local, no cloud access needed).** From the repo root:
+
+```bash
+cd backend
+uv sync              # also installs the dev tools (pytest, httpx)
+uv run pytest -q     # expected: 21 passed, 1 skipped
+```
+
+They cover the API endpoints (`/api/health`, `/api/predict`, the 501 from `/api/predict/image`, RAG status and errors),
+the rule-based model, the structured logs, and the CNN serving path (input layout, scaling, calibration, 48 → 8 mapping,
+batching, fallback to rules) with a stand-in network. The skipped test loads the real CNN; it runs only when TensorFlow
+is installed and the model has been pulled with `dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`.
+
+**Live API test (deployed service).** `bash mlops/smoke_test.sh` calls the Cloud Run service (health, model card, RAG status,
+predict) and fails on a bad response or the wrong backend; see [Deployment: Cloud Run](#deployment-cloud-run).
 
 ## Input format
 
