@@ -171,25 +171,31 @@ has no TensorFlow); to see the CNN locally, point the UI at Cloud Run with `VITE
 | GET    | `/api/rag/status` | –                            | `{available, collection, chunks}`         |
 | POST   | `/api/rag/explain` | JSON: verdict, episode, question | cited explanation + retrieved passages |
 
-`/api/predict` response (abridged, CNN backend):
+`/api/predict` response (abridged, CNN backend, real Zenodo sample `episode_grid_phase_disconnection.json`):
 
 ```json
 {
-  "episode": {"filename": "episode_phase_c_open.json", "n_cycles": 40, "sample_rate_hz": 1000},
+  "episode": {"filename": "episode_grid_phase_disconnection.json", "n_cycles": 29, "samples_per_phase": 20,
+              "phases": 3, "sample_rate_hz": 1000, "source": "file"},
   "verdict": {"label": "Grid Phase Disconnection", "healthy": false, "confidence": 1.0,
-              "alternatives": [{"label": "Grid Disturbance", "probability": 0.0},
-                               {"label": "AC Grid Short Circuit", "probability": 0.0}],
-              "first_fault_cycle": 8},
-  "cycles": [{"index": 0, "rms": [1504.1, 1494.5, 1504.5], "unbalance": 0.0044, "distortion": 0.0001,
-              "label": "Healthy / Normal Operation", "confidence": 1.0, "healthy": true, "fault_id": 0}],
+              "alternatives": [{"label": "Healthy / Normal Operation", "probability": 0.0},
+                               {"label": "Grid Disturbance", "probability": 0.0}],
+              "first_fault_cycle": 18},
+  "cycles": [{"index": 0, "rms": [4302.6, 4200.6, 4208.3], "unbalance": 0.0154, "distortion": 0.0016,
+              "label": "Healthy / Normal Operation", "confidence": 0.9958, "healthy": true, "fault_id": 0},
+             ...,
+             {"index": 18, "rms": [933.3, 1106.0, 911.5], "unbalance": 0.1244, "distortion": 0.6681,
+              "label": "Grid Phase Disconnection", "confidence": 1.0, "healthy": false, "fault_id": 13}, ...],
   "waveform": [[...60 values...], ...],
   "in_distribution": true,
-  "inference_ms": 84.0,
+  "inference_ms": 93.0,
   "model_version": "cnn-k5-a040-T1.14-582389c0",
   "model_backend": "cnn",
-  "taxonomy": "product-8"
+  "taxonomy": "converteriq_product_8_including_healthy"
 }
 ```
+
+`first_fault_cycle` is 0-based: index 18 is the 19th cycle, the first of the 11 fault cycles in this episode.
 
 ## Input format
 
@@ -382,7 +388,7 @@ Base URL `https://converter-iq-api-2ceexqz75q-uc.a.run.app`; all routes are unde
 
 ```bash
 curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health
-curl -s -F "file=@backend/sample_data/episode_phase_c_open.json" https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/predict
+curl -s -F "file=@backend/sample_data/real_candidates/episode_grid_phase_disconnection.json" https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/predict
 ```
 
 The model is never trained or downloaded at runtime. At image build time the script runs
