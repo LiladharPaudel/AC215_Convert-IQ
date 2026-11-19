@@ -18,7 +18,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "httpx"]
+dev = [
+    "pytest",
+    "httpx",
+    "pytest-cov>=7.1.0",
+]
 
 [tool.uv]
 python-preference = "system"
