@@ -11,9 +11,18 @@ from . import features as F
 from .model import in_distribution
 from .observability import install_observability, log_event
 from .parsing import ParseError, parse_episode
+from .schemas import (
+    CycleResult,
+    EpisodeInfo,
+    ExplainRequest,
+    ExplainResponse,
+    ModelCard,
+    Passage,
+    PredictResponse,
+    RagStatus,
+    Verdict,
+)
 from .serving import load_backend
-from .schemas import (CycleResult, EpisodeInfo, ExplainRequest, ExplainResponse, ModelCard,
-                      Passage, PredictResponse, RagStatus, Verdict)
 
 app = FastAPI(title="ConverterIQ API", version="0.4.0")
 app.add_middleware(

@@ -5,9 +5,17 @@ Writes outputs/embeddings-<method>.jsonl  (same records + "embedding": [...])
 """
 import json
 import time
+
 from google import genai
 from google.genai import types
-from .config import GCP_PROJECT, GCP_LOCATION, EMBEDDING_MODEL, EMBEDDING_DIM, OUTPUT_DIR
+
+from .config import (
+    EMBEDDING_DIM,
+    EMBEDDING_MODEL,
+    GCP_LOCATION,
+    GCP_PROJECT,
+    OUTPUT_DIR,
+)
 from .logger import get_logger
 
 _client = None
@@ -42,7 +50,8 @@ def run(method: str, batch_size: int = 100) -> None:
     log = get_logger(f"embed-{method}")
     in_path = OUTPUT_DIR / f"chunks-{method}.jsonl"
     out_path = OUTPUT_DIR / f"embeddings-{method}.jsonl"
-    records = [json.loads(l) for l in in_path.open()]
+    records = [json.loads(line) for line in in_path.open()]
+
     log.info("loaded %d chunks from %s", len(records), in_path)
     log.info("model=%s dim=%d batch_size=%d", EMBEDDING_MODEL, EMBEDDING_DIM, batch_size)
 

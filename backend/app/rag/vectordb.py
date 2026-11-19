@@ -6,8 +6,16 @@ methods can be compared side by side.
 import json
 import os
 import time
+
 import chromadb
-from .config import CHROMADB_HOST, CHROMADB_PORT, COLLECTION_PREFIX, OUTPUT_DIR, DEFAULT_METHOD
+
+from .config import (
+    CHROMADB_HOST,
+    CHROMADB_PORT,
+    COLLECTION_PREFIX,
+    DEFAULT_METHOD,
+    OUTPUT_DIR,
+)
 from .embedder import embed_query
 from .logger import get_logger
 
@@ -42,7 +50,7 @@ def run_load(method: str, batch_size: int = 200) -> None:
     col = client.create_collection(name=name, metadata={"hnsw:space": "cosine"})
 
     in_path = OUTPUT_DIR / f"embeddings-{method}.jsonl"
-    records = [json.loads(l) for l in in_path.open()]
+    records = [json.loads(line) for line in in_path.open()]
     log.info("loaded %d records from %s", len(records), in_path)
 
     for i in range(0, len(records), batch_size):

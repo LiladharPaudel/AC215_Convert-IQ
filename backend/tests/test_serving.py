@@ -87,7 +87,7 @@ def test_fallback_to_rules_when_cnn_cannot_load(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("MODEL_VERSION", "cnn-k5-a040-T1.14-deadbeef")
     backend = serving.load_backend()
     assert backend.name == "rules" and backend.version == "rules-v0"   # never claims the CNN
-    events = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")]
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
     ev = [e for e in events if e.get("event") == "model_load"][-1]
     assert ev["severity"] == "WARNING" and ev["fallback"] is True and ev["requested"] == "cnn"
 
@@ -119,7 +119,7 @@ def test_api_with_cnn_backend(monkeypatch, capsys):
     assert body["model_backend"] == "cnn" and body["model_version"] == "cnn-test"
     assert body["verdict"]["label"] in card["classes"]
     assert all(c["healthy"] is not None and 0 <= c["fault_id"] < 48 for c in body["cycles"])
-    ev = [json.loads(l) for l in capsys.readouterr().out.splitlines() if '"event": "predict"' in l][-1]
+    ev = [json.loads(line) for line in capsys.readouterr().out.splitlines() if '"event": "predict"' in line][-1]
     assert ev["model_backend"] == "cnn" and ev["label"] == body["verdict"]["label"]
 
 

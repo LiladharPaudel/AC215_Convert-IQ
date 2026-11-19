@@ -2,11 +2,13 @@
 import json
 import time
 from datetime import datetime
+
 from google.genai import types
-from .config import GENERATIVE_MODEL, SYSTEM_PROMPT, OUTPUT_DIR, DEFAULT_METHOD
+
+from .config import DEFAULT_METHOD, GENERATIVE_MODEL, OUTPUT_DIR, SYSTEM_PROMPT
 from .embedder import client
-from .vectordb import retrieve
 from .logger import get_logger
+from .vectordb import retrieve
 
 
 def build_prompt(question: str, hits: list[dict], context: dict | None = None) -> str:

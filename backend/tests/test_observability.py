@@ -1,5 +1,4 @@
 import json
-import logging
 
 from fastapi.testclient import TestClient
 
@@ -26,7 +25,7 @@ def test_request_log_is_json_with_latency_and_request_id(capsys):
     r = client.get("/api/model", headers={"X-Request-ID": "test-req-1"})
     assert r.status_code == 200
     assert r.headers["X-Request-ID"] == "test-req-1"
-    events = [l for l in _json_lines(capsys) if l.get("event") == "request"]
+    events = [line for line in _json_lines(capsys) if line.get("event") == "request"]
     assert events, "no request log line emitted"
     e = events[-1]
     assert e["path"] == "/api/model" and e["status"] == 200
@@ -41,7 +40,7 @@ def test_predict_emits_structured_event(capsys):
     with open("sample_data/episode_phase_c_open.json", "rb") as f:
         r = client.post("/api/predict", files={"file": ("episode_phase_c_open.json", f, "application/json")})
     assert r.status_code == 200
-    events = [l for l in _json_lines(capsys) if l.get("event") == "predict"]
+    events = [line for line in _json_lines(capsys) if line.get("event") == "predict"]
     assert events, "no predict event logged"
     e = events[-1]
     assert e["label"] == r.json()["verdict"]["label"]
@@ -54,4 +53,4 @@ def test_health_is_not_logged(capsys):
     from app import observability as obs
     obs.configure_logging()
     client.get("/api/health")
-    assert not [l for l in _json_lines(capsys) if l.get("path") == "/api/health"]
+    assert not [line for line in _json_lines(capsys) if line.get("path") == "/api/health"]
