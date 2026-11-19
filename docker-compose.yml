@@ -2,7 +2,10 @@ services:
   api:
     build: ./backend
     ports: ["8000:8000"]
-    env_file: [.env]
+    # env_file: [.env]
+    env_file:
+      - path: .env
+        required: false
     environment:
       - MODEL_VERSION=rules-v0
       - CHROMADB_HOST=chromadb
@@ -34,7 +37,10 @@ services:
   rag-index:
     build: ./backend
     profiles: ["index"]
-    env_file: [.env]
+    # env_file: [.env]
+    env_file:
+      - path: .env
+        required: false
     environment:
       - CHROMADB_HOST=chromadb
       - CHROMADB_PORT=8000
