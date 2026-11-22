@@ -2,7 +2,6 @@ services:
   api:
     build: ./backend
     ports: ["8000:8000"]
-    # env_file: [.env]
     env_file:
       - path: .env
         required: false
@@ -37,7 +36,6 @@ services:
   rag-index:
     build: ./backend
     profiles: ["index"]
-    # env_file: [.env]
     env_file:
       - path: .env
         required: false
