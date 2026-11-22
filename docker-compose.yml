@@ -22,7 +22,7 @@ services:
     depends_on: [api]
 
   chromadb:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     ports: ["8001:8000"]            # host 8001 so it does not collide with the API
     volumes:
       - chroma-data:/data
