@@ -21,7 +21,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.3.3
 
       - name: Run ML tests (numpy and pytest only, no TensorFlow)
         run: uv run --no-project --python 3.11 --with numpy --with pytest python -m pytest modeling -v
