@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
-DATA = pathlib.Path(__file__).resolve().parents[1] / "sample_data"
+DATA = pathlib.Path(__file__).resolve().parents[2] / "sample_data"
 
 
 def test_health():

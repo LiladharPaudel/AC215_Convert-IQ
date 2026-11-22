@@ -14,7 +14,7 @@ import pytest
 from app import serving
 from app.parsing import parse_episode
 
-DATA = pathlib.Path(__file__).resolve().parents[1] / "sample_data"
+DATA = pathlib.Path(__file__).resolve().parents[2] / "sample_data"
 inference, fault_mapping = serving._import_wenwen()
 MAPPING = fault_mapping.load_mapping(serving.ML_MODELING_DIR / "fault_mapping.json")
 SCALE = np.array([900.0, 1100.0, 1000.0])
