@@ -1,0 +1,27 @@
+name: ML
+
+on:
+  workflow_call:
+
+jobs:
+  test:
+    name: Unit tests (ml/modeling)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Run ML tests (numpy and pytest only, no TensorFlow)
+        run: uv run --no-project --python 3.11 --with numpy --with pytest python -m pytest modeling -v

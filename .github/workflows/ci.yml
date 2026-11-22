@@ -7,3 +7,6 @@ on:
 jobs:
   backend:
     uses: ./.github/workflows/ci-backend.yml
+
+  ml:
+    uses: ./.github/workflows/ci-ml.yml
