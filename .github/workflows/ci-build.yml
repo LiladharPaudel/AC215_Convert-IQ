@@ -15,6 +15,11 @@ jobs:
             context: ml
             dockerfile: ml/Dockerfile
             smoke: python -c "import tensorflow, sklearn, wandb; print('ml image OK')"
+          - image: api
+            context: .
+            dockerfile: backend/Dockerfile
+            run_args: -e MODEL_BACKEND=cnn
+            smoke: python -c "from app.serving import load_backend; b = load_backend(); assert type(b).__name__ == 'CnnBackend', b; print('api image OK:', b.version)"
 
     steps:
       - name: Check out the code
@@ -24,4 +29,4 @@ jobs:
         run: docker build -t converteriq-${{ matrix.image }}:ci -f ${{ matrix.dockerfile }} ${{ matrix.context }}
 
       - name: Smoke test the image
-        run: docker run --rm converteriq-${{ matrix.image }}:ci ${{ matrix.smoke }}
+        run: docker run --rm ${{ matrix.run_args }} converteriq-${{ matrix.image }}:ci ${{ matrix.smoke }}
