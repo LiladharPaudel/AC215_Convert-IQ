@@ -25,4 +25,4 @@ omit = ["modeling/test_*.py"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 25
+fail_under = 40
