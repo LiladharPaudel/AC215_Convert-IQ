@@ -1,0 +1,19 @@
+# Build context for the API image is the repo root (see docker-compose.yml).
+# Allowlist: exclude everything, then let in only what backend/Dockerfile needs.
+# Keeps secrets/, .env, ml/data/, .git and caches out of the image and the build.
+*
+
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/app/
+!backend/rag_data/
+!ml/modeling/inference.py
+!ml/modeling/fault_mapping.py
+!ml/modeling/fault_mapping.json
+!models/cnn/
+
+# Generated files inside the allowed folders stay out
+**/__pycache__
+**/*.pyc
+backend/rag_data/outputs/*.jsonl
+backend/rag_data/outputs/logs/*.log
