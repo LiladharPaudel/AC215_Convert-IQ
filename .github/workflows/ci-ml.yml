@@ -23,5 +23,12 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
 
-      - name: Run ML tests (numpy and pytest only, no TensorFlow)
-        run: uv run --no-project --python 3.11 --with numpy --with pytest python -m pytest modeling -v
+      - name: Run ML tests with coverage (numpy and pytest only, no TensorFlow)
+        run: uv run --no-project --python 3.11 --with numpy --with pytest --with pytest-cov python -m pytest modeling -v --cov --cov-report=term --cov-report=xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ml-coverage
+          path: ml/coverage.xml

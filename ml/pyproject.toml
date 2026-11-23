@@ -18,3 +18,11 @@ dependencies = [
 
 [tool.uv]
 python-preference = "system"
+
+[tool.coverage.run]
+source = ["modeling"]
+omit = ["modeling/test_*.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 20
