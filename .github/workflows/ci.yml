@@ -10,3 +10,6 @@ jobs:
 
   ml:
     uses: ./.github/workflows/ci-ml.yml
+
+  build:
+    uses: ./.github/workflows/ci-build.yml
