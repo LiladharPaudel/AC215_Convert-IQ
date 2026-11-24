@@ -14,6 +14,8 @@ from .config import (
     EMBEDDING_MODEL,
     GCP_LOCATION,
     GCP_PROJECT,
+    GEMINI_RETRY_ATTEMPTS,
+    GEMINI_TIMEOUT_S,
     OUTPUT_DIR,
 )
 from .logger import get_logger
@@ -24,7 +26,15 @@ _client = None
 def client() -> genai.Client:
     global _client
     if _client is None:
-        _client = genai.Client(vertexai=True, project=GCP_PROJECT, location=GCP_LOCATION)
+        _client = genai.Client(
+            vertexai=True,
+            project=GCP_PROJECT,
+            location=GCP_LOCATION,
+            http_options=types.HttpOptions(
+                timeout=int(GEMINI_TIMEOUT_S * 1000),  # the SDK expects milliseconds
+                retry_options=types.HttpRetryOptions(attempts=GEMINI_RETRY_ATTEMPTS),
+            ),
+        )
     return _client
 
 
