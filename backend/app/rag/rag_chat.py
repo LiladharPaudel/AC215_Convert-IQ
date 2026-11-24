@@ -6,7 +6,7 @@ from datetime import datetime
 from google.genai import types
 
 from .config import DEFAULT_METHOD, GENERATIVE_MODEL, OUTPUT_DIR, SYSTEM_PROMPT
-from .embedder import client
+from .embedder import call_gemini, client
 from .logger import get_logger
 from .vectordb import retrieve
 
@@ -18,10 +18,15 @@ def build_prompt(question: str, hits: list[dict], context: dict | None = None) -
 
 
 def generate(prompt: str) -> str:
-    resp = client().models.generate_content(
-        model=GENERATIVE_MODEL,
-        contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.2, max_output_tokens=2048, thinking_config=types.ThinkingConfig(thinking_budget=256)),
+    resp = call_gemini(
+        "generate",
+        GENERATIVE_MODEL,
+        lambda: client().models.generate_content(
+            model=GENERATIVE_MODEL,
+            contents=[types.Content(role="user", parts=[types.Part(text=prompt)])],
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.2, max_output_tokens=2048, thinking_config=types.ThinkingConfig(thinking_budget=256)),
+        ),
+        prompt_chars=len(prompt),
     )
     return resp.text or ""
 
