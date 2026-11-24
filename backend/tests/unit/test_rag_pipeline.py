@@ -205,6 +205,7 @@ def test_status_reports_the_chunk_count(fake_chroma):
     col.add(ids=["1", "2"], embeddings=None, documents=None, metadatas=None)
     assert vectordb.status("char-split") == {
         "available": True, "collection": vectordb.collection_name("char-split"), "chunks": 2,
+        "embedding_model": None,
     }
 
 

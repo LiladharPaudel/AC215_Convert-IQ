@@ -14,6 +14,8 @@ from .config import (
     CHROMADB_PORT,
     COLLECTION_PREFIX,
     DEFAULT_METHOD,
+    EMBEDDING_DIM,
+    EMBEDDING_MODEL,
     OUTPUT_DIR,
 )
 from .embedder import embed_query
@@ -47,7 +49,12 @@ def run_load(method: str, batch_size: int = 200) -> None:
         log.info("dropped existing collection %s", name)
     except Exception:
         pass
-    col = client.create_collection(name=name, metadata={"hnsw:space": "cosine"})
+
+    # Record which embedding model built this index, so a later model change is detected (see status()).
+    col = client.create_collection(
+        name=name,
+        metadata={"hnsw:space": "cosine", "embedding_model": EMBEDDING_MODEL, "embedding_dim": EMBEDDING_DIM},
+    )
 
     in_path = OUTPUT_DIR / f"embeddings-{method}.jsonl"
     records = [json.loads(line) for line in in_path.open()]
@@ -92,9 +99,23 @@ def run_query(query: str, method: str, k: int) -> None:
 
 
 def status(method: str = DEFAULT_METHOD) -> dict:
-    """Used by GET /api/rag/status. Never raises."""
+    """Used by GET /api/rag/status. Never raises.
+
+    If the index was built with a different embedding model than the settings name, its vectors
+    can't be compared with new questions: report it as unavailable ("re-embed needed").
+    An index built before the model was recorded reports embedding_model None and stays usable.
+    """
     try:
         col = get_client().get_collection(collection_name(method))
-        return {"available": True, "collection": collection_name(method), "chunks": col.count()}
+        meta = col.metadata or {}
+        built_model, built_dim = meta.get("embedding_model"), meta.get("embedding_dim")
+        result = {"available": True, "collection": collection_name(method), "chunks": col.count(),
+                  "embedding_model": built_model}
+        if built_model is not None and (built_model != EMBEDDING_MODEL or built_dim != EMBEDDING_DIM):
+            result["available"] = False
+            result["reason"] = (f"re-embed needed: the knowledge base was built with {built_model} (dim {built_dim}), "
+                                f"but the settings say {EMBEDDING_MODEL} (dim {EMBEDDING_DIM}). "
+                                "Re-run the RAG indexing pipeline.")
+        return result
     except Exception as e:  # chroma down, or collection not built yet
         return {"available": False, "collection": collection_name(method), "chunks": 0, "reason": str(e)[:200]}

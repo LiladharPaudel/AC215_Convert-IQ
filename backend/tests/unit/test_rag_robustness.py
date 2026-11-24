@@ -1,12 +1,13 @@
-"""Unit tests for the safety settings around the Gemini calls in app/rag.
+"""Unit tests for the safety settings around the Gemini calls and the knowledge base in app/rag.
 
-No network: genai.Client is replaced by a fake that records how it was created.
+No network: Gemini and ChromaDB are replaced by fakes (see conftest.py).
 """
+import json
 import logging
 
 import pytest
 
-from app.rag import embedder, rag_chat
+from app.rag import embedder, rag_chat, vectordb
 
 
 def test_gemini_client_has_a_timeout_and_retries(monkeypatch):
@@ -59,3 +60,32 @@ def test_a_failed_gemini_call_is_logged_then_raised(fake_genai, monkeypatch):
     assert event == "gemini_call" and level == logging.WARNING
     assert fields["operation"] == "embed" and fields["ok"] is False
     assert fields["error"] == "RuntimeError: quota exceeded"
+
+
+def test_indexing_records_the_embedding_model(rag_dirs, fake_chroma):
+    record = {"id": "c1", "text": "t", "source": "a.pdf", "chunk_index": 0, "method": "char-split",
+              "embedding": [0.1, 0.2]}
+    (rag_dirs / "embeddings-char-split.jsonl").write_text(json.dumps(record) + "\n")
+
+    vectordb.run_load("char-split")
+
+    metadata = fake_chroma.collections[vectordb.collection_name("char-split")].metadata
+    assert metadata["embedding_model"] == vectordb.EMBEDDING_MODEL == "gemini-embedding-001"
+    assert metadata["embedding_dim"] == vectordb.EMBEDDING_DIM == 768
+
+
+@pytest.mark.parametrize("metadata, available, model", [
+    ({"embedding_model": "gemini-embedding-001", "embedding_dim": 768}, True, "gemini-embedding-001"),
+    ({}, True, None),  # built before the model was recorded: still usable
+    ({"embedding_model": "text-embedding-004", "embedding_dim": 768}, False, "text-embedding-004"),
+    ({"embedding_model": "gemini-embedding-001", "embedding_dim": 3072}, False, "gemini-embedding-001"),
+])
+def test_status_detects_a_changed_embedding_model(fake_chroma, metadata, available, model):
+    fake_chroma.create_collection(vectordb.collection_name("char-split"), metadata=metadata)
+
+    s = vectordb.status("char-split")
+
+    assert s["available"] is available
+    assert s["embedding_model"] == model
+    if not available:
+        assert s["reason"].startswith("re-embed needed")

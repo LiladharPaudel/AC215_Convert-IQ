@@ -35,8 +35,9 @@ class FakeModels:
 class FakeCollection:
     """Stands in for a ChromaDB collection."""
 
-    def __init__(self, name):
+    def __init__(self, name, metadata=None):
         self.name = name
+        self.metadata = metadata
         self.ids = []
         self.query_args = None
 
@@ -69,7 +70,7 @@ class FakeChroma:
         del self.collections[name]
 
     def create_collection(self, name, metadata):
-        self.collections[name] = FakeCollection(name)
+        self.collections[name] = FakeCollection(name, metadata)
         return self.collections[name]
 
     def get_collection(self, name):
