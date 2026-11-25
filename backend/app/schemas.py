@@ -72,6 +72,7 @@ class RagStatus(BaseModel):
     available: bool
     collection: str
     chunks: int
+    embedding_model: str | None = None
     reason: str | None = None
 
 

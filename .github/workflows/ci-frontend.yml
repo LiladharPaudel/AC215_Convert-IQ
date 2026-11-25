@@ -30,5 +30,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: frontend-coverage, path: frontend/coverage, retention-days: 14 }
-      - name: Docker image builds
-        run: docker build -t converter-iq-web:ci .

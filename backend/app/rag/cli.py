@@ -7,6 +7,7 @@
     python -m app.rag.cli --agent "Explain the latest verdict"
 """
 import argparse
+
 from .config import CHUNK_METHODS, DEFAULT_METHOD
 
 EXAMPLE_CONTEXT = {
@@ -33,19 +34,26 @@ def main():
     a = p.parse_args()
 
     if a.chunk or a.all:
-        from . import chunker; chunker.run(a.method)
+        from . import chunker
+        chunker.run(a.method)
     if a.embed or a.all:
-        from . import embedder; embedder.run(a.method)
+        from . import embedder
+        embedder.run(a.method)
     if a.load or a.all:
-        from . import vectordb; vectordb.run_load(a.method)
+        from . import vectordb
+        vectordb.run_load(a.method)
     if a.query:
-        from . import vectordb; vectordb.run_query(a.query, a.method, a.k)
+        from . import vectordb
+        vectordb.run_query(a.query, a.method, a.k)
     if a.example:
-        from . import rag_chat; rag_chat.run_example(a.example, a.method, a.k, EXAMPLE_CONTEXT)
+        from . import rag_chat
+        rag_chat.run_example(a.example, a.method, a.k, EXAMPLE_CONTEXT)
     if a.chat:
-        from . import rag_chat; rag_chat.run_chat(a.method, a.k)
+        from . import rag_chat
+        rag_chat.run_chat(a.method, a.k)
     if a.agent:
-        from . import agent; agent.run_agent(a.agent)
+        from . import agent
+        agent.run_agent(a.agent)
     if not any([a.chunk, a.embed, a.load, a.all, a.query, a.example, a.chat, a.agent]):
         p.print_help()
 

@@ -6,7 +6,7 @@ import pytest
 from app.model import classify
 from app.parsing import ParseError, parse_episode
 
-DATA = pathlib.Path(__file__).resolve().parents[1] / "sample_data"
+DATA = pathlib.Path(__file__).resolve().parents[2] / "sample_data"
 
 
 def _load(name):

@@ -5,11 +5,13 @@ instead of us hard-wiring retrieval into every turn. `get_latest_prediction` is 
 stub that MS3 will replace with a call to the model-serving API.
 """
 import json
+
 from google.genai import types
-from .config import GENERATIVE_MODEL, SYSTEM_PROMPT, DEFAULT_METHOD
+
+from .config import DEFAULT_METHOD, GENERATIVE_MODEL, SYSTEM_PROMPT
 from .embedder import client
-from .vectordb import retrieve
 from .logger import get_logger
+from .vectordb import retrieve
 
 
 def search_fault_docs(query: str, k: int = 5) -> list[dict]:
