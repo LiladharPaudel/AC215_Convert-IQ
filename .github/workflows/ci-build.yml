@@ -21,6 +21,11 @@ jobs:
             run_args: -e MODEL_BACKEND=cnn
             smoke: python -c "from app.serving import load_backend; b = load_backend(); assert type(b).__name__ == 'CnnBackend', b; print('api image OK:', b.version)"
 
+          - image: web
+            context: frontend
+            dockerfile: frontend/Dockerfile
+            smoke: sh -c "test -s /usr/share/nginx/html/index.html && nginx -v && echo 'web image OK'"
+
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
