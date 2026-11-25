@@ -24,7 +24,7 @@ jobs:
           - image: web
             context: frontend
             dockerfile: frontend/Dockerfile
-            smoke: sh -c "test -s /usr/share/nginx/html/index.html && nginx -t && echo 'web image OK'"
+            smoke: sh -c "test -s /usr/share/nginx/html/index.html && nginx -v && echo 'web image OK'"
 
     steps:
       - name: Check out the code

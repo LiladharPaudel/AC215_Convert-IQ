@@ -19,7 +19,7 @@ test('uploading a sample episode shows a diagnosis with a verdict and a timeline
   // results: verdict heading in the diagnosis panel, confidence, one timeline bar per cycle
   const panel = page.locator('aside.panel')
   await expect(panel.getByRole('heading', { level: 2 })).toBeVisible()
-  await expect(panel.getByText(/Fault detected|Healthy/)).toBeVisible()
+  await expect(panel.locator('.tag')).toHaveText(/Fault detected|Healthy/)
   await expect(panel.getByText('Confidence', { exact: true })).toBeVisible()
   await expect(page.locator('.strip button')).toHaveCount(29)       // this sample has 29 cycles
   await expect(page.getByRole('button', { name: 'Upload another' })).toBeVisible()
