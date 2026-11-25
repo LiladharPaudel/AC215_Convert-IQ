@@ -10,6 +10,12 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
 EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "768"))
 GENERATIVE_MODEL = os.getenv("GENERATIVE_MODEL", "gemini-2.5-flash")
 
+# Every Gemini call (embedding and generation): give up after GEMINI_TIMEOUT_S seconds,
+# and retry temporary errors (rate limit, server errors, network) up to
+# GEMINI_RETRY_ATTEMPTS attempts in total, waiting a little longer each time.
+GEMINI_TIMEOUT_S = float(os.getenv("GEMINI_TIMEOUT_S", "30"))
+GEMINI_RETRY_ATTEMPTS = int(os.getenv("GEMINI_RETRY_ATTEMPTS", "3"))
+
 CHROMADB_HOST = os.getenv("CHROMADB_HOST", "localhost")
 CHROMADB_PORT = int(os.getenv("CHROMADB_PORT", "8000"))
 

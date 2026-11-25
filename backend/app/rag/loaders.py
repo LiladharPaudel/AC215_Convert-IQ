@@ -2,7 +2,9 @@
 Each document becomes {"source": filename, "text": str}."""
 from pathlib import Path
 from typing import Iterator
+
 from pypdf import PdfReader
+
 from .config import INPUT_DIR
 
 

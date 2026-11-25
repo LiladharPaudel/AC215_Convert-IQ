@@ -1,10 +1,15 @@
 services:
   api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     ports: ["8000:8000"]
-    env_file: [.env]
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - MODEL_VERSION=rules-v0
+      - MODEL_BACKEND=cnn
+      - MODEL_VERSION=cnn-k5-a040-T1.14-582389c0
       - CHROMADB_HOST=chromadb
       - CHROMADB_PORT=8000
       - GOOGLE_APPLICATION_CREDENTIALS=/secrets/llm-service-account.json
@@ -19,7 +24,7 @@ services:
     depends_on: [api]
 
   chromadb:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     ports: ["8001:8000"]            # host 8001 so it does not collide with the API
     volumes:
       - chroma-data:/data
@@ -32,9 +37,13 @@ services:
   #   docker compose run --rm rag-index --example        # end-to-end evidence
   #   docker compose run --rm rag-index --chat
   rag-index:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     profiles: ["index"]
-    env_file: [.env]
+    env_file:
+      - path: .env
+        required: false
     environment:
       - CHROMADB_HOST=chromadb
       - CHROMADB_PORT=8000

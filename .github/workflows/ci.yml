@@ -1,0 +1,15 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    uses: ./.github/workflows/ci-backend.yml
+
+  ml:
+    uses: ./.github/workflows/ci-ml.yml
+
+  build:
+    uses: ./.github/workflows/ci-build.yml
