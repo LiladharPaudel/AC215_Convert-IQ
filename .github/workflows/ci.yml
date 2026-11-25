@@ -1,0 +1,15 @@
+name: CI
+# Single entry point: one job per container, each in its own workflow file.
+# Section A adds `backend` (ci-backend.yml) and `ml` (ci-ml.yml) here on merge.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  frontend:
+    uses: ./.github/workflows/ci-frontend.yml
+
+  e2e:
+    uses: ./.github/workflows/ci-e2e.yml
+    needs: [frontend]

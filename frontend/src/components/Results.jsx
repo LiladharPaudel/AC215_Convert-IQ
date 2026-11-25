@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import WaveformScope from './WaveformScope.jsx'
 import DiagnosisPanel from './DiagnosisPanel.jsx'
 import AssistantPanel from './AssistantPanel.jsx'
+import BackendNotice from './BackendNotice.jsx'
 
 const SPEEDS = [0.5, 1, 3]
 
@@ -33,6 +34,7 @@ export default function Results({ result, onReset }) {
       </div>
 
       <div>
+        <BackendNotice backend={result.model_backend} version={result.model_version} where="result" />
         <div className="panel">
           <div className="scope-wrap">
             <div className="scope-head">
