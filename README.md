@@ -8,9 +8,7 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> Milestone 3. The backend on Cloud Run serves the calibrated 1-D CNN (`MODEL_BACKEND=cnn`) as 8 product
-> categories, and the web UI shows those categories with real Zenodo sample episodes. The rule-based model
-> remains the local `docker compose` default and the fallback if the CNN cannot load.
+> **Milestone 4 (due Dec 1, 2026).** A fresh clone runs the React frontend, FastAPI backend and the **calibrated 1-D CNN locally** with `docker compose up -d --build`, no `.env` or GCP credentials needed for fault prediction. The rule-based model is only an explicit choice or a load-time fallback and triggers a visible amber UI notice. GitHub Actions tests and independently builds all three images. **Model provenance:** as of November 25, 2026, local and Cloud Run still run the *older* DVC-pinned CNN `582389c0` (T=1.1395); promotion of the Vertex-trained/recalibrated CNN is pending.
 
 ```
 AC215_Convert-IQ/
@@ -45,6 +43,14 @@ Mapping to the course template: `backend/`, `frontend/` and `ml/` are the
 per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
 `reports/` and the mock-up.
 
+
+## Milestone 4: architecture, CI, and evidence
+
+**Status at the November 25 integration snapshot:** Section A (PR #15) and Section B (PR #16) are merged on `milestone4`. The design and testing documentation is linked below. Vertex-trained model recalibration and promotion are tracked separately. See [MS4 design](docs/DESIGN.md), [test guide](docs/TESTING.md), [all important links](docs/PROJECT_LINKS.md), [PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15), [PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16), and the [frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
+
+**Architecture:** React/Vite frontend (port 5173) → Nginx `/api` proxy → FastAPI (port 8000) → CNN in `models/cnn/`, with ChromaDB (host port 8001) and optional Vertex AI RAG. `frontend/src/components/BackendNotice.jsx` exposes rules fallback. `frontend/src/App.jsx` stores History only in session memory; photo `/api/predict/image` is still 501. All runtime model and API behaviors are described in [DESIGN.md](docs/DESIGN.md).
+
+**CI and reproducibility:** no `.env`/cloud credentials required for local CNN diagnosis; `docker compose up -d --build` starts the stack. CI uses five reusable workflows and eight jobs, separately building/smoke-testing `ml`, `api` and `web`; lint and test gates cover each component. See [TESTING.md](docs/TESTING.md) for commands and known gaps.
 
 ## Changes since Milestone 2
 
@@ -110,10 +116,8 @@ To run the full system (frontend, backend, ChromaDB, and optional assistant) usi
 
 ```bash
 cd AC215_Convert-IQ
-cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
-
-# optional (assistant only):
-# place a Vertex AI service-account key at secrets/llm-service-account.json
+# No .env or cloud credentials required for CNN fault prediction.
+# Optional: configure .env and Vertex credentials for the RAG assistant.
 
 docker compose up --build   # starts all services:
                             # - Frontend on :5173 (http://localhost:5173)
@@ -157,9 +161,7 @@ The assistant panel in the UI hides itself until the knowledge base is built,
 so the app works without GCP credentials.
 
 Then click one of the sample episodes on the right of the upload page, or drop a file from
-`backend/sample_data/real_candidates/` onto the upload area. The local stack serves the rules backend (its image
-has no TensorFlow); to see the CNN locally, point the UI at Cloud Run with `VITE_API_BASE` as shown under
-"Run it locally".
+`backend/sample_data/real_candidates/` onto the upload area. The local Docker Compose stack serves the calibrated CNN by default. The rules backend remains available as a fallback.
 
 ## API
 
@@ -200,21 +202,30 @@ has no TensorFlow); to see the CNN locally, point the UI at Cloud Run with `VITE
 
 ## Testing
 
-**Unit and API tests (local, no cloud access needed).** From the repo root:
+**MS4 testing overview:** [Testing documentation](docs/TESTING.md) · [Design](docs/DESIGN.md) · [Evidence and project links](docs/PROJECT_LINKS.md).
+
+- **Backend:** pytest/pytest-cov and Ruff; team-reported **94.91% coverage**. Tests under `backend/tests/unit/` and `backend/tests/integration/`, including separate live CNN/API tests.
+- **ML:** pytest/pytest-cov on `ml/modeling/`; team-reported **52.39% coverage**. The lightweight CI ML job does not load TensorFlow; it still counts untested training code.
+- **Frontend:** 36 Vitest/React Testing Library tests in 9 files; **97.41% statements/lines, 89.01% branches, 70.83% functions**.
+- **System E2E:** 7 Playwright Chromium browser tests in `frontend/e2e/` against the Compose app; covers valid diagnosis, 29-cycle timeline, healthy episode, in-session History and error conditions.
+- **CI:** `.github/workflows/ci.yml` calls backend, ML, frontend, independent three-image builds, and E2E workflows. The expanded matrix has **eight jobs**, with 50% coverage gates for backend/ML and all four frontend measures.
+
+Run from your terminal:
 
 ```bash
-cd backend
-uv sync              # also installs the dev tools (pytest, httpx)
-uv run pytest -q     # expected: 21 passed, 1 skipped
+# local stack, from repository root
+docker compose up -d --build
+curl -fsS http://localhost:8000/api/health   # verify model_backend=cnn
+
+# backend
+cd backend && uv sync --locked && uv run ruff check .
+uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=50
+
+# frontend (in a separate shell, from repository root)
+cd frontend && npm ci && npm run lint && npm run test:coverage
 ```
 
-They cover the API endpoints (`/api/health`, `/api/predict`, the 501 from `/api/predict/image`, RAG status and errors),
-the rule-based model, the structured logs, and the CNN serving path (input layout, scaling, calibration, 48 → 8 mapping,
-batching, fallback to rules) with a stand-in network. The skipped test loads the real CNN; it runs only when TensorFlow
-is installed and the model has been pulled with `dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`.
-
-**Live API test (deployed service).** `bash mlops/smoke_test.sh` calls the Cloud Run service (health, model card, RAG status,
-predict) and fails on a bad response or the wrong backend; see [Deployment: Cloud Run](#deployment-cloud-run).
+ML and Playwright commands, exact test paths, CI artifact names and coverage gaps: [docs/TESTING.md](docs/TESTING.md). Latest integrated CI and frontend demo: [docs/PROJECT_LINKS.md](docs/PROJECT_LINKS.md). **Reported percentages above are from merged A+B CI status, not a fresh local run by the documentation author.**
 
 ## Input format
 
@@ -464,7 +475,7 @@ The backend container never trains anything. `backend/app/serving.py` picks one 
 - `MODEL_BACKEND=cnn`: the 1D CNN, trained offline in the `ml` container and versioned with DVC
   (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`), served through
   `ml/modeling/inference.py` and `fault_mapping.py` as 8 product categories.
-- `MODEL_BACKEND=rules`, or unset: the rule-based model in `backend/app/model.py` (`rules-v0`).
+- `MODEL_BACKEND=rules`, or unset in `serving.py`: the rule-based model in `backend/app/model.py` (`rules-v0`). **The MS4 `docker-compose.yml` explicitly sets `MODEL_BACKEND=cnn`; therefore Compose uses the CNN by default.**
 
 If the CNN cannot load, the service falls back to rules and reports `model_backend="rules"` in every
 response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployment contract".
@@ -473,7 +484,7 @@ response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployme
 
 1. Data processing + web interface — Oct 11
 2. Containerised model, basic mock-up — Oct 20
-3. Integrate model into running system — Nov 12  ← this
+3. Integrate model into running system — Nov 12
 4. User-ready interface + screening, photo ingestion — Nov 22
-5. Deployment-ready, no bugs — Dec 1
+5. Deployment-ready local stack, tests, CI, design documentation — Dec 1  ← MS4
 6. Kubernetes deployment + showcase — Dec 10
