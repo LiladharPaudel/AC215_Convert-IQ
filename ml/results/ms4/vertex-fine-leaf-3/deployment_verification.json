@@ -1,0 +1,120 @@
+{
+  "verification_date": "2026-11-28",
+  "deployment_revision": "converter-iq-api-00003-fah",
+  "previous_revision": "converter-iq-api-00002-6bh",
+  "production_traffic_percent": 100,
+  "build_info": {
+    "git_commit": "e5f201470d5ad4fe21b4ac9cb735344beeadf037",
+    "git_worktree_dirty": false,
+    "image_tag": "cnn-ms4-40ba3cb5-e5f2014-20261128-190612",
+    "backend": "cnn",
+    "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
+    "model_md5": "40ba3cb5896549a5a9bb00688cb55be9",
+    "temperature": 1.0121313057324515,
+    "dvc_directory_md5": "001589ef36c6a35e397f2be36976e6d5.dir",
+    "rag_embeddings_md5": "676eb4837f9fce3a26d8366ee37f1ba2",
+    "embedding_model": "gemini-embedding-001",
+    "embedding_dim": 768,
+    "rag_chunks": 21,
+    "built_at": "2026-11-28T19:06:44.344313+00:00"
+  },
+  "cloud_revision": {
+    "metadata": {
+      "name": "converter-iq-api-00003-fah"
+    },
+    "spec": {
+      "containers": [
+        {
+          "image": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend@sha256:b3855e66001f9996066faa0675f73695a2bda3f9af73e4be4ad18728e256ceaf"
+        }
+      ]
+    },
+    "status": {
+      "imageDigest": "us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend@sha256:b3855e66001f9996066faa0675f73695a2bda3f9af73e4be4ad18728e256ceaf"
+    }
+  },
+  "production_service": {
+    "status": {
+      "latestReadyRevisionName": "converter-iq-api-00003-fah",
+      "traffic": [
+        {
+          "percent": 100,
+          "revisionName": "converter-iq-api-00003-fah",
+          "tag": "ms4-e5f2014",
+          "url": "https://ms4-e5f2014---converter-iq-api-2ceexqz75q-uc.a.run.app"
+        }
+      ],
+      "url": "https://converter-iq-api-2ceexqz75q-uc.a.run.app"
+    }
+  },
+  "production_health": {
+    "status": "ok",
+    "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
+    "model_backend": "cnn"
+  },
+  "production_rag_status": {
+    "available": true,
+    "collection": "converter-faults-recursive-split",
+    "chunks": 21,
+    "embedding_model": "gemini-embedding-001",
+    "reason": null
+  },
+  "regression_tests": {
+    "local_compose": {
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "local_final_image": {
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "cloud_candidate": {
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "cloud_production": {
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "local_cloud_consistency": {
+    "samples_compared": 8,
+    "episode_labels_match": true,
+    "cycle_labels_match": true,
+    "fault_ids_match": true,
+    "max_confidence_difference": 0.0
+  },
+  "candidate_rag_smoke_test": {
+    "passed": true,
+    "generation_model": "gemini-2.5-flash",
+    "retrieved_passages": 5,
+    "structured_logging": [
+      {
+        "jsonPayload": {
+          "latency_ms": 3321.1,
+          "model": "gemini-2.5-flash",
+          "ok": true,
+          "operation": "generate"
+        },
+        "timestamp": "2026-11-28T19:30:15.249Z"
+      },
+      {
+        "jsonPayload": {
+          "latency_ms": 749.1,
+          "model": "gemini-embedding-001",
+          "ok": true,
+          "operation": "embed"
+        },
+        "timestamp": "2026-11-28T19:30:11.922Z"
+      }
+    ]
+  }
+}

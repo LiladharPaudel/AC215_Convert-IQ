@@ -19,5 +19,6 @@
   "matches_original_build_info": true,
   "source_documents_unchanged": true,
   "regenerated_embeddings": false,
-  "new_cloud_runtime_verified": false
+  "new_cloud_runtime_verified": true,
+  "deployment_evidence": "deployment_verification.json"
 }

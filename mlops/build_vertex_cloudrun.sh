@@ -45,7 +45,7 @@ match = re.search(
 )
 
 assert match
-assert match.group(1) == meta["dvc_directory_md5"]
+assert match.group(1) == meta["dvc_directory_md5"], "DVC_HASH_MISMATCH"
 
 names = [
     "final_cnn_k5_alpha040.keras",
@@ -56,7 +56,7 @@ names = [
 # Verify DVC package and Git-tracked serving copy.
 for name in names:
     content = (serving / name).read_bytes()
-    assert content == (package / name).read_bytes()
+    assert content == (package / name).read_bytes(), "MODEL_CONTENT_MISMATCH"
     assert hashlib.md5(content).hexdigest() == (
         meta["files"][name]["md5"]
     )
@@ -68,7 +68,7 @@ t = json.loads(
     (serving / "temperature.json").read_text()
 )["temperature"]
 
-assert t == meta["temperature"]
+assert t == meta["temperature"], "TEMPERATURE_MISMATCH"
 
 model_md5 = meta["files"][names[0]]["md5"]
 version = f"cnn-k5-a040-T{t:.2f}-{model_md5[:8]}"
@@ -84,7 +84,7 @@ embeddings = Path(
 content = embeddings.read_bytes()
 rag_md5 = hashlib.md5(content).hexdigest()
 
-assert rag_md5 == rag["embeddings_md5"]
+assert rag_md5 == rag["embeddings_md5"], "RAG_CHECKSUM_MISMATCH"
 assert hashlib.sha256(content).hexdigest() == (
     rag["embeddings_sha256"]
 )

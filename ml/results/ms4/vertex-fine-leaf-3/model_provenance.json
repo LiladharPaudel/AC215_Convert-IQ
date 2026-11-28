@@ -189,7 +189,10 @@
   },
   "deployment": {
     "recommended_temperature": 1.0121313057324515,
-    "local_integration_verified": false,
-    "cloud_run_deployment_verified": false
+    "local_integration_verified": true,
+    "cloud_run_deployment_verified": true,
+    "cloud_run_revision": "converter-iq-api-00003-fah",
+    "production_traffic_percent": 100,
+    "deployment_evidence": "deployment_verification.json"
   }
 }

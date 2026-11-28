@@ -2,7 +2,7 @@
 
 Runs without TensorFlow: a fake logits model stands in for the Keras network, so these tests check
 the plumbing (input layout, scaling, calibration, 48 -> 8 mapping, batching, fallback, API fields).
-test_real_cnn_artifact runs only when TensorFlow and the DVC artifacts are present.
+test_real_cnn_artifact tests the Vertex serving artifacts when TensorFlow is installed.
 """
 import json
 import logging
@@ -142,14 +142,53 @@ def test_rag_prompt_names_every_label_of_both_backends():
 
 
 def test_real_cnn_artifact(monkeypatch):
-    """Loads the DVC model for real. Skipped unless TensorFlow and `dvc pull` artifacts are present."""
+    """Load and test the deployed Vertex CNN serving artifacts."""
     pytest.importorskip("tensorflow")
-    model_path = serving.REPO_ROOT / "ml/data/processed/final_cnn_k5_alpha040.keras"
-    if not model_path.is_file():
-        pytest.skip("run `dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`")
-    monkeypatch.delenv("MODEL_VERSION", raising=False)
+
+    artifacts = serving.REPO_ROOT / "models/cnn"
+
+    metadata = json.loads(
+        (artifacts / "metadata.json").read_text()
+    )
+
+    monkeypatch.setenv(
+        "MODEL_PATH",
+        str(artifacts / "final_cnn_k5_alpha040.keras"),
+    )
+    monkeypatch.setenv(
+        "SCALE_PATH",
+        str(artifacts / "channel_scale.npy"),
+    )
+    monkeypatch.setenv(
+        "TEMPERATURE_PATH",
+        str(artifacts / "temperature.json"),
+    )
+    monkeypatch.setenv(
+        "MAPPING_PATH",
+        str(serving.ML_MODELING_DIR / "fault_mapping.json"),
+    )
+    monkeypatch.setenv(
+        "MODEL_VERSION",
+        metadata["model_version"],
+    )
+
     backend = serving.CnnBackend.from_env()
+
+    assert backend.name == "cnn"
+    assert backend.version == metadata["model_version"]
+    assert backend.temperature == metadata["temperature"]
+
     out = backend.predict_episode(_episode())
+
     assert len(out) == 40
-    assert all(p.label in backend.classes and 0 < p.confidence <= 1 for p, _ in out)
-    logging.getLogger(__name__).info("real CNN verdicts: %s", [p.label for p, _ in out][::8])
+    assert all(
+        p.label in backend.classes
+        and 0 < p.confidence <= 1
+        for p, _ in out
+    )
+    assert all(0 <= fault_id < 48 for _, fault_id in out)
+
+    logging.getLogger(__name__).info(
+        "Real Vertex CNN test passed: %s",
+        backend.version,
+    )
