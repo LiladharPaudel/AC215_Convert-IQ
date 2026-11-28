@@ -9,7 +9,7 @@ services:
         required: false
     environment:
       - MODEL_BACKEND=cnn
-      - MODEL_VERSION=cnn-k5-a040-T1.14-582389c0
+      - MODEL_VERSION=cnn-k5-a040-T1.01-40ba3cb5
       - CHROMADB_HOST=chromadb
       - CHROMADB_PORT=8000
       - GOOGLE_APPLICATION_CREDENTIALS=/secrets/llm-service-account.json

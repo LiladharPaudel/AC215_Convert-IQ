@@ -1,24 +1,80 @@
-# models/cnn: the CNN the app serves
+# ConverterIQ CNN Serving Artifacts
 
-A serving copy of the trained 1-D CNN, so `docker compose up`, CI and anyone who clones
-the repo can run the same model as Cloud Run without Google Cloud credentials.
+This directory contains a Git-tracked serving copy of
+the Vertex AI-trained CNN and its calibration artifacts.
+Local Docker Compose and CI can load the CNN without
+Google Cloud credentials.
 
-| File | What it is | Copied from | md5 |
-|---|---|---|---|
-| `final_cnn_k5_alpha040.keras` | Trained CNN (Keras) | `ml/data/processed/` (DVC) | `582389c07f2c9cb0d450f0ff12f00b9e` |
-| `channel_scale.npy` | Per-channel input scaling | `ml/data/processed/` (DVC) | `37d72b55f1a87d684be259b2df8486de` |
-| `temperature.json` | Calibration temperature (T = 1.1395) | `ml/results/ms3/calibration_logits/` | `6a38858c06899874b0afab7b4affbddc` |
+## Model version
 
-**Source of truth:** DVC. The originals live in the DVC bucket, and their fingerprints are
-recorded in `dvc.lock`. These files are copies; don't edit them here.
+`cnn-k5-a040-T1.01-40ba3cb5`
 
-**Used by:** the local backend image (`backend/Dockerfile`, via `docker compose`) and the CI
-live-API job. **Not used by Cloud Run:** `mlops/deploy_backend_cloudrun.sh` takes the model
-from DVC directly.
+## Training provenance
 
-**After retraining and promoting a new model** (new `dvc.lock`), refresh this copy:
+- Platform: Vertex AI Custom Training
+- Job ID: 872159363618308096
+- W&B run: fine-leaf-3 (9gt02kv9)
+- W&B artifact:
+  run-9gt02kv9-final_cnn_k5_alpha040.keras:v0
+- Training epochs: 70
+- Best epoch: 65
+- Best validation macro-F1: 0.6567
 
-1. `dvc pull` the new model and scale (needs Google Cloud access).
-2. Copy the three files here again (same commands as above, from the paths in the table).
-3. Check `md5sum models/cnn/*` against `dvc.lock` and update the md5 column above.
-4. Commit with a message like "Refresh CNN copy to model <first 8 characters of md5>".
+[W&B training run](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9)
+
+## Serving files
+
+| File | MD5 |
+|---|---|
+| final_cnn_k5_alpha040.keras | 40ba3cb5896549a5a9bb00688cb55be9 |
+| channel_scale.npy | 37d72b55f1a87d684be259b2df8486de |
+| temperature.json | 9d8f9689be8df1c62b7a5520bd462825 |
+
+The fitted temperature is 1.0121313057324515.
+The rounded temperature in the model version is
+for identification only.
+
+## DVC source of truth
+
+DVC pointer:
+`ml/artifacts/vertex-fine-leaf-3.dvc`
+
+Directory hash:
+`001589ef36c6a35e397f2be36976e6d5.dir`
+
+The original MS3 DVC pipeline and dvc.lock are preserved
+as historical training records.
+
+To retrieve this serving package from the DVC remote,
+run from the repository root:
+
+    dvc pull ml/artifacts/vertex-fine-leaf-3.dvc
+
+Copy the three artifacts into models/cnn/ and verify
+their checksums against metadata.json.
+
+## Calibration and evaluation
+
+Temperature was fitted on 58,227 validation samples.
+The held-out test set contains 57,639 samples.
+
+The new temperature reduces validation NLL compared
+with the uncalibrated model, but does not improve
+test NLL or ECE.
+
+The CNN weights were not modified during calibration.
+
+## Evidence
+
+- [Model metadata](metadata.json)
+- [Model provenance](../../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json)
+- [Temperature comparison](../../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json)
+- [Reproducible evaluation script](../../ml/ms4/compare_temperatures.py)
+
+## Deployment status
+
+The DVC serving package has been uploaded and verified.
+The local serving copy matches the DVC package.
+
+Local runtime regression testing and Cloud Run
+redeployment must be verified before final submission.
