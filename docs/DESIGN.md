@@ -1,8 +1,6 @@
 # ConverterIQ — Milestone 4 Design
 
-> **Milestone 4 design — November 25, 2026.** Based on the integrated Section A and B implementation (PR #15 and PR #16).
->
-> **Model version checkpoint:** as of November 25, 2026, both local Compose and Cloud Run use the **older DVC-pinned CNN** `cnn-k5-a040-T1.14-582389c0` (T=1.1395). The requested Vertex AI trained/recalibrated model is **not yet promoted**. If promoted, update the model version and provenance statements throughout this document.
+> **MS4 design — November 28, 2026.** This describes the merged A/B baseline (`9656087`) together with the separately reviewed Vertex model integration (`e5f2014`, testing/evidence `a2a226b`). The Cloud Run deployment has been verified; the final combined branch and CI must still be reviewed. See [project links](PROJECT_LINKS.md) and [test guide](TESTING.md).
 
 ## 1. Problem, user and goals
 
@@ -10,7 +8,7 @@ ConverterIQ supports a power-converter engineer who has a recorded episode of th
 
 **Primary user journey:** upload a JSON or CSV episode (or choose a sample), view the verdict/confidence, replay three-phase waveforms and a cycle-by-cycle timeline, reopen a previous diagnosis from the in-memory History tab, and optionally request a retrieval-grounded explanation. The image-upload endpoint remains a 501 placeholder.
 
-**Milestone 4 goals:** make the integrated application runnable from a fresh clone using `docker compose up` without cloud credentials for basic prediction; keep backend, ML and frontend components testable; add GitHub Actions CI with meaningful coverage; and document the architecture and tests. Cloud Run deployment from MS3 remains a separate existing path.
+**Milestone 4 goals:** make the integrated application runnable from a fresh clone using Docker Compose (AMD64 override on Apple Silicon) without cloud credentials for basic prediction; keep backend, ML and frontend components testable; add GitHub Actions CI with meaningful coverage; and document the architecture and tests. The TF also requested that the recalibrated Vertex-trained CNN be deployed to Cloud Run; this was completed November 28.
 
 **Non-goals for this milestone:** Kubernetes, automated retraining/promotion, sophisticated production OOD alerting, automatic deploy-on-merge and the MS5 showcase (unless the TF separately requires a limited update).
 
@@ -93,10 +91,10 @@ flowchart LR
 | CNN loaded once on API startup | Avoid retraining or repeatedly loading weights per request | Explicitly surface `model_backend` if loading falls back |
 | Batched cycle inference | Run the episode's cycles in one CNN forward-pass batch | Validate input shape and response size limits |
 | Separate rules backend | API still serves on a CNN load failure | Rule-based predictions are **not** equivalent to the CNN; fallback must be visible |
-| Temperature scaling | Calibrate CNN confidence without changing class argmax | Temperature is **model-specific**; refit when weights change |
+| Temperature scaling | Fit confidence on validation logits without changing the 48-class argmax; aggregated 8-category ranks can change | Temperature is **model-specific**; refit when weights change |
 | DVC and an annotated local model copy | Reproducible source artifact plus credential-free fresh clone | Copy may drift: check checksum, W&B artifact/run and temperature |
 | Optional Chroma + Vertex RAG | Retrieve source passages before Gemini generates explanations | External model latency/auth can fail; prediction should remain usable |
-| Separate CI jobs and a 50% minimum per component | Make builds, lint and tests inspectable by component | Coverage is not proof of model correctness or reliability |
+| Separate CI jobs and coverage gates (course API minimum 50%; project also gates ML and frontend) | Make builds, lint and tests inspectable by component | Coverage is not proof of model correctness or reliability |
 
 ## 4. Technical architecture: prediction data flow
 
@@ -166,7 +164,7 @@ sequenceDiagram
     end
 ```
 
-**MS4 robustness implementation (verified in the feature-branch code):** `backend/app/rag/config.py` sets `GEMINI_TIMEOUT_S=30` and `GEMINI_RETRY_ATTEMPTS=3` by default. `embedder.py` builds a shared `google.genai.Client(vertexai=True)` with `types.HttpOptions(timeout=30000, retry_options=types.HttpRetryOptions(attempts=3))`; the retry behavior is provided by the Google SDK, not a hand-written retry loop. `call_gemini()` logs one structured `gemini_call` event per embed/generate invocation, including operation, model, latency and success/failure; retries inside the SDK contribute to that latency. `vectordb.run_load()` writes `embedding_model` and `embedding_dim` in Chroma collection metadata, and `vectordb.status()` marks a **known mismatch** as unavailable with a `re-embed needed` reason. Legacy collections without recorded metadata **remain usable**, so this safeguard does not verify their compatibility. The current default embedding model is `gemini-embedding-001` (768 dimensions), separate from generation model `gemini-2.5-flash`. Changing only the **generation** model does not by itself require document re-embedding.
+**MS4 robustness implementation (implemented in Section A):** `backend/app/rag/config.py` sets `GEMINI_TIMEOUT_S=30` and `GEMINI_RETRY_ATTEMPTS=3` by default. `embedder.py` builds a shared `google.genai.Client(vertexai=True)` with `types.HttpOptions(timeout=30000, retry_options=types.HttpRetryOptions(attempts=3))`; the retry behavior is provided by the Google SDK, not a hand-written retry loop. `call_gemini()` logs one structured `gemini_call` event per embed/generate invocation, including operation, model, latency and success/failure; retries inside the SDK contribute to that latency. `vectordb.run_load()` writes `embedding_model` and `embedding_dim` in Chroma collection metadata, and `vectordb.status()` marks a **known mismatch** as unavailable with a `re-embed needed` reason. Legacy collections without recorded metadata **remain usable**, so this safeguard does not verify their compatibility. The current default embedding model is `gemini-embedding-001` (768 dimensions), separate from generation model `gemini-2.5-flash`. Changing only the **generation** model does not by itself require document re-embedding.
 
 **Indexing is not part of normal `docker compose up`:** run the profiled `rag-index` service separately after supplying suitable Google Cloud credentials and knowledge-base documents. A fresh clone works for **CNN prediction** without those credentials; the Gemini-based assistant is optional.
 
@@ -179,7 +177,7 @@ sequenceDiagram
 | POST | `/api/predict` | Multipart JSON/CSV file | Episode verdict, confidence, alternatives, cycles, waveform, first fault cycle, runtime/backend metadata |
 | GET | `/api/rag/status` | None | Knowledge base availability/status; MS4 version also records embedding-model compatibility |
 | POST | `/api/rag/explain` | JSON: verdict, episode and question/context | Gemini answer and retrieved passages; 503 if index unavailable; 502 for generation failure |
-| POST | `/api/predict/image` | Multipart image | **HTTP 501 Not Implemented** in this feature branch (`backend/app/main.py`); do not claim image-based diagnosis works |
+| POST | `/api/predict/image` | Multipart image | **HTTP 501 Not Implemented** (`backend/app/main.py`); do not claim image-based diagnosis works |
 
 For detailed request/response examples, see [`../backend/API.md`](../backend/API.md) and the running API's `/docs` page. The API schema should be rechecked after any additional changes (including model promotion).
 
@@ -195,44 +193,85 @@ For detailed request/response examples, see [`../backend/API.md`](../backend/API
 | `backend/app/rag/` | Document indexing, vector store, retrieval and answer generation |
 | `ml/modeling/inference.py`, `fault_mapping.py`, `fault_mapping.json` | CNN transformations, logits/calibration, 48-to-8 mapping |
 | `ml/modeling/train_final_cnn.py`, `evaluate.py` | Offline training and evaluation |
-| `models/cnn/` | MS4 local runtime model copy (`.keras`, `channel_scale.npy`, `temperature.json`) and existing checksum/provenance table in `README.md`; a dedicated Vertex-run provenance record is **not yet present** |
+| `models/cnn/` | MS4 local runtime model copy (`.keras`, `channel_scale.npy`, `temperature.json`) and `metadata.json` with run ID, DVC pointer, checksums and temperature |
 | `docker-compose.yml` | Local web, API and Chroma integration |
 | `.github/workflows/ci*.yml` | Lint, unit/integration/live tests and independent image builds |
 | `dvc.yaml`, `dvc.lock`, `ml/vertex/`, `ml/pipeline/` | Versioned data/model and cloud training workflows |
-| `mlops/` | Existing Cloud Run build, deploy and monitoring scripts |
+| `mlops/` | MS4 build-only `build_vertex_cloudrun.sh`, Cloud Run Dockerfile, deployment guide and monitoring scripts |
+| `ml/artifacts/vertex-fine-leaf-3.dvc`, `ml/ms4/`, `ml/results/ms4/vertex-fine-leaf-3/` | Separate promoted package, comparison script and model/testing/deployment evidence |
+| `backend/tests/unit/test_vertex_artifacts.py` | Artifact checks and negative build-validation cases |
 | `docs/DESIGN.md`, `docs/TESTING.md` | Design rationale, architecture and test reproducibility |
 
-## 8. Model provenance and MS4 verification gate
+## 8. Model provenance and deployment verification
 
-The TF asked that the local copy be traceable **and** come from a **Vertex AI-trained, recalibrated** CNN rather than the earlier notebook/offline model. The current implementation confirms the older model is still embedded in `models/cnn/`: `.keras` MD5 `582389c07f2c9cb0d450f0ff12f00b9e` and scale MD5 `37d72b55f1a87d684be259b2df8486de` exactly match `dvc.lock`; `temperature.json` is the older `T=1.139507291388083` calibration artifact, MD5 `6a38858c06899874b0afab7b4affbddc`. The **temperature JSON is sourced from `ml/results/ms3/calibration_logits/`, not listed as a DVC-tracked output in `dvc.lock`**. `docker-compose.yml` separately hardcodes `MODEL_VERSION=cnn-k5-a040-T1.14-582389c0` and must be updated when the model changes, or the health endpoint could misreport which model is loaded. Therefore the following steps are **still outstanding**:
+The selected Vertex AI Custom Job `872159363618308096` (W&B `fine-leaf-3`, run ID `9gt02kv9`, artifact `run-9gt02kv9-final_cnn_k5_alpha040.keras:v0`) ran 70 epochs and restored epoch 65 (validation macro-F1 0.6567). The GCS and W&B model downloads were byte-identical. The MS4 temperature is fit on 58,227 validation examples only; 57,639 held-out test examples are used for evaluation, not for fitting. Split checks found no crossing blocks or fault episodes and aligned labels. Repeated comparison output matched byte-for-byte.
 
-- [ ] Choose and record the exact Vertex AI job and W&B run/artifact ID.
-- [ ] Verify the matching model weights, preprocessing scales, taxonomy mapping and validation split.
-- [ ] Refit temperature on the **new model's validation logits** and report raw versus recalibrated validation/test NLL and ECE.
-- [ ] Preserve hashes/checksums and a machine-readable source-run/model/calibration provenance metadata record alongside `models/cnn/` (existing `README.md` has old-model MD5s, but no new Vertex-run provenance file).
-- [ ] Update local Compose image **and the hardcoded `MODEL_VERSION` in `docker-compose.yml`**; verify `/api/health` reports the intended CNN/version; rerun all eight real-sample live tests (their expected outputs may need independently validated updates for new weights).
-- [ ] Confirm with the TF whether MS4 also requires promoting the same artifact to Cloud Run; if deployed, verify runtime metadata agrees.
+| Artifact / configuration | Verified value |
+|---|---|
+| Serving version | `cnn-k5-a040-T1.01-40ba3cb5` |
+| CNN MD5 | `40ba3cb5896549a5a9bb00688cb55be9` |
+| Channel scale MD5 | `37d72b55f1a87d684be259b2df8486de` |
+| Temperature JSON MD5 | `9d8f9689be8df1c62b7a5520bd462825` |
+| Temperature | `1.0121313057324515` |
+| DVC pointer | `ml/artifacts/vertex-fine-leaf-3.dvc` |
+| DVC directory MD5 | `001589ef36c6a35e397f2be36976e6d5.dir` |
+| Production revision | `converter-iq-api-00003-fah`, 100% traffic (Nov 28) |
+| Runtime source commit | `e5f2014`, clean at build; testing/evidence commit `a2a226b` follows |
 
-**Do not reuse the old `T=1.1395` without refitting.** The MS3 Vertex AI evaluation reported raw ECE `0.05379` and old-T ECE `0.05572` (and NLL `0.38231` -> `0.38557`), illustrating that recalibration is model-dependent. Improving validation NLL does not guarantee that test ECE decreases.
+### 8.1 Model and knowledge-base lifecycle
+
+```mermaid
+flowchart TD
+    A[Vertex training fine-leaf-3] --> B[W&B artifact and GCS byte match]
+    B --> C[Export validation and test logits]
+    C --> D[Fit temperature on validation only]
+    D --> E[Independent held-out evaluation]
+    E --> F[DVC package: CNN, scale, temperature]
+    F --> G[Git serving copy and metadata]
+    G --> H[Local API image]
+    G --> I[Cloud AMD64 image]
+    R[Recovered RAG JSONL: verified checksum] --> I
+    I --> J[Artifact Registry digest]
+    J --> K[Cloud Run candidate, zero production traffic]
+    K --> L[API, consistency and RAG tests]
+    L --> M[Production revision, 100 percent traffic]
+```
+
+The local Compose API talks to a separate ChromaDB service. The Cloud Run API image contains an embedded Chroma index. Its 21 vectors were recovered from the previous image and checked against that image's build metadata; the two source documents were unchanged. Recovered logs identify `gemini-embedding-001` at 768 dimensions. The new image rebuilt the index and the candidate retrieved five passages and generated an answer using `gemini-2.5-flash`. Log events recorded embedding (749.1 ms) and generation (3321.1 ms) for that single request. These checks support artifact reuse but do not constitute a broad RAG quality or failure-mode evaluation.
+
+### 8.2 Calibration and runtime acceptance
+
+| Held-out 48-class metric | T=1 | Old T=1.139507 | New T=1.012131 |
+|---|---:|---:|---:|
+| Accuracy | 0.796423 | 0.796423 | 0.796423 |
+| Macro-F1 | 0.655726 | 0.655726 | 0.655726 |
+| NLL | 0.383694 | 0.386469 | 0.383806 |
+| ECE (15 bins) | 0.053786 | 0.055718 | 0.054070 |
+| Brier | 0.214437 | 0.214226 | 0.214357 |
+
+The validation NLL decreased from 0.398681 to 0.398666. The new T is closer to 1 and improves test NLL/ECE relative to applying the old model's T, but **does not improve test NLL/ECE relative to the uncalibrated Vertex model**. It is retained as the validation-fitted calibration, not as evidence of a general calibration improvement. The grouped eight categories are not separately calibrated.
+
+The 12 live regression cases passed separately in local Compose, the local Cloud Run image, the zero-traffic cloud candidate and production. Eight real episodes matched on labels, cycle labels, fault IDs and returned episode confidence (maximum difference 0.0). This is a finite-sample check. The new real CNN test also loaded the actual serving files, and eight artifact-validation tests passed. Final integrated CI/E2E is still pending verification.
+
+Evidence: [model metadata](../models/cnn/metadata.json), [model provenance](../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json), [calibration comparison](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json), [RAG provenance](../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json), [deployment verification](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json), [testing verification](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json). For authorized deployment and rollback, see [deployment guide](../mlops/README_DEPLOY.md).
 
 ## 9. Current limitations / deferred work
 
 - The CNN can assign a fault label to some leading healthy cycles; an episode-level correct label does not guarantee exact fault-onset detection. The Grid Phase Disconnection sample is a clearer healthy-to-fault demonstration.
 - The API's current `in_distribution` input check is a simple amplitude-range heuristic, **not** a validated general OOD detector. MSP/energy experiments are offline, with high FPR95 for phase-A dropout; production drift/alert thresholds need further validation.
 - Fallback currently means **CNN startup load failure**; it is not automatically triggered by low confidence, OOD input or Gemini timeout.
-- A locally stored model copy enables credential-free serving, but its source and recalibration must be auditable.
+- The verified local serving copy enables credential-free prediction; repeat the provenance and runtime checks whenever it is replaced.
 - Cloud Monitoring fallback-rate/OOD dashboards and alerts may be extended in MS5, per the TF's November 24 guidance; required MS4 documents, tests and frontend integration take precedence.
 
 ## 10. MS4 design review checklist
 
-- [ ] Mermaid diagrams render correctly in GitHub Markdown.
-- [x] UI wireframe checked against merged Section B; fallback banner implemented in BackendNotice.jsx. Image upload currently returns 501 (not a functional feature).
-- [ ] Sequence diagrams match API and RAG source code in `milestone4`.
-- [ ] Model provenance and calibration details match the chosen Vertex AI artifact.
-- [ ] Every API endpoint and status code matches the running local service.
-- [ ] The architecture distinguishes **required local Compose** from **existing Cloud Run**.
-- [ ] Links to CI, tests and evidence appear in README and [`PROJECT_LINKS.md`](PROJECT_LINKS.md).
-
+- [ ] Check Mermaid rendering in GitHub and relative links after both review branches merge.
+- [x] UI wireframe checked against Section B; fallback notice implemented; photo endpoint returns 501.
+- [x] Prediction and RAG flows documented against the A/B baseline; candidate RAG invocation verified.
+- [x] Vertex provenance and temperature verified against the selected artifact and metadata.
+- [x] Live API regression passed locally and in production; local/cloud outputs compared for eight samples.
+- [x] Local Compose and Cloud Run runtime boundaries distinguished.
+- [ ] Confirm final integrated CI, E2E results and artifacts before submission.
 
 ## 11. Section B implementation verification (merged via PR #16)
 
@@ -243,4 +282,4 @@ The TF asked that the local copy be traceable **and** come from a **Vertex AI-tr
 - **Optional RAG:** `frontend/src/api.js` calls `/api/rag/status` and `/api/rag/explain`; missing cloud credentials do not prevent CNN prediction.
 - **System tests:** `frontend/e2e/diagnosis.spec.js` and `frontend/e2e/bad-file.spec.js` implement 7 Playwright browser cases, separate from 36 Vitest tests in 9 files. See [TESTING.md](TESTING.md).
 
-**Known limitations:** The current UI History is in-memory only. `/api/predict/image` remains HTTP 501. The API's `in_distribution` field is a coarse amplitude heuristic and **not** a validated MSP/energy OOD detector. A new Vertex-trained model must be calibrated and validated independently before updating the deployed artifact and its metadata.
+**Known limitations:** The current UI History is in-memory only. `/api/predict/image` remains HTTP 501. The API's `in_distribution` field is a coarse amplitude heuristic and **not** a validated MSP/energy OOD detector. Future model updates must repeat the independent calibration, artifact and deployment checks described above.

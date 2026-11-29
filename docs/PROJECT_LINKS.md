@@ -1,48 +1,73 @@
 # ConverterIQ — Milestone 4 Evidence and Live Links
 
-> Link index for TF review. GitHub links below are from team handoffs; live services may require project access. Refresh the CI deep link after the **final Section C PR** merges. Do not commit secrets, tokens, or team notification email addresses.
+Status recorded November 28, 2026. The model integration branch has been deployed; the two review branches must still be integrated and final CI checked. Some links require the team's GitHub, W&B or Google Cloud access. Never commit credentials.
 
 ## MS4 — direct navigation
 
-| Resource | Link | Show |
+| Resource | Link | Evidence |
 |---|---|---|
-| Integration branch | [milestone4](https://github.com/LiladharPaudel/AC215_Convert-IQ/tree/milestone4) | All A+B+C deliverables and final submitted commit |
-| Section A PR | [#15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) | Backend, CI, local CNN, coverage, RAG |
-| Section B PR | [#16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) | Frontend Vitest/Playwright, banner, Docker image and CI |
-| All GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Find **final passing milestone4 run**; download backend-coverage, ml-coverage, frontend-coverage and playwright-report |
-| Section B Demo | [Vidyard](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) | Live Compose frontend → API diagnosis |
-| Section A historical CI | [RAG-robustness branch run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/45308486026) | Historical A-only evidence; **not the final integrated CI** |
-| Design | [DESIGN.md](DESIGN.md) | Architecture, user flow, sequence diagrams, design rationale, contracts |
-| Testing | [TESTING.md](TESTING.md) | Test directory, commands, 50% gates, known untested code |
-| Sample model provenance | [models/cnn/README.md](../models/cnn/README.md) | Old model hash `582389c0`, T=1.1395; refresh once Vertex model is promoted |
+| Integration branch | [milestone4](https://github.com/LiladharPaudel/AC215_Convert-IQ/tree/milestone4) | Final integrated submission after review |
+| Section A | [PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) | Backend, CI, RAG robustness |
+| Section B | [PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) | Frontend, E2E, fallback notice |
+| Section C | [PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17) | Design, testing, README and links |
+| Model integration | [feature/ms4-recalibration](https://github.com/LiladharPaudel/AC215_Convert-IQ/tree/feature/ms4-recalibration) | New CNN, calibration, deployment and tests; PR number to be added after opening |
+| Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
+| Testing/evidence | [a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b) | Eight new artifact tests, real CNN test, deployment/test evidence |
+| GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Final integrated run link to be added after merge; download coverage and Playwright reports |
+| Historical CI | [Section A run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/45308486026) | Not final integrated CI |
+| Section B demo | [Vidyard](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) | Historical frontend-to-API demo, before Vertex promotion |
+| Design / testing | [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) | Architecture, diagrams, manual commands and coverage scope |
+| Deployment guide | [README_DEPLOY.md](../mlops/README_DEPLOY.md) | Current build, deployment, verification and rollback |
 
 ## W&B / Vertex AI / DVC provenance
 
-| Evidence | Grounded identifier / place to open | Status |
+| Evidence | Link or exact identifier | What to show |
 |---|---|---|
-| W&B project | `chingc28-harvard-university/converter-iq` (open under team W&B account) | Add direct project/run URLs from team account |
-| Vertex first training | W&B `wise-shape-1`, Custom Job `1440500497428512768` | Existing run, not current deployed model |
-| Vertex reproduction | W&B `fine-leaf-3`, Custom Job `872159363618308096` | Existing run, not current deployed model |
-| Vertex evaluation | W&B `restful-capybara-2`, Custom Job `160053236185694208` | Macro-F1 0.6557; old T did not improve ECE |
-| DVC model | `dvc.lock`, `models/cnn/README.md` | Current copy points to old production model |
-| Promoted Vertex CNN | **Add actual W&B artifact/run ID, artifact checksum, calibration T and validated metrics once performed** | Pending |
-| Model reliability / OOD | [MS3_MODEL_RELIABILITY.md](MS3_MODEL_RELIABILITY.md) | MSP AUROC 0.4235, Energy AUROC 0.9027 on Phase-A dropout; FPR95 high |
+| W&B project | [converter-iq](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq) | Training/evaluation runs |
+| Vertex first training | `wise-shape-1`, Custom Job `1440500497428512768` | Original 70-epoch training |
+| Selected Vertex run | [fine-leaf-3](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9), Custom Job `872159363618308096` | Training curves, best epoch 65, validation macro-F1 0.6567 |
+| W&B model artifact | `run-9gt02kv9-final_cnn_k5_alpha040.keras:v0` (Artifacts tab of selected run) | Model downloaded and compared byte-for-byte with GCS |
+| Historical Vertex evaluation | `restful-capybara-2`, Custom Job `160053236185694208` | MS3 evaluation and old temperature limitation |
+| Promoted DVC package | [vertex-fine-leaf-3.dvc](../ml/artifacts/vertex-fine-leaf-3.dvc) | Directory MD5 `001589ef36c6a35e397f2be36976e6d5.dir`; remote `gcs` |
+| Serving metadata | [metadata.json](../models/cnn/metadata.json) · [model README](../models/cnn/README.md) | CNN MD5 `40ba3cb5896549a5a9bb00688cb55be9`, T=1.0121313057324515 |
+| Historical model reliability / OOD | [MS3_MODEL_RELIABILITY.md](MS3_MODEL_RELIABILITY.md) | MSP/energy study, high FPR95; not a production detector |
+
+## MS4 machine-readable evidence
+
+The relative paths below resolve when both review branches are integrated. Until then, open the corresponding files in the model integration branch.
+
+| File | Evidence |
+|---|---|
+| [model_provenance.json](../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json) | Source run, artifact hashes and deployment status |
+| [split_verification.json](../ml/results/ms4/vertex-fine-leaf-3/split_verification.json) | Independent splits and label alignment |
+| [temperature.json](../ml/results/ms4/vertex-fine-leaf-3/temperature.json) · [temperature_comparison.json](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json) | Validation fit, old/new/raw held-out metrics |
+| [requirements-calibration.txt](../ml/results/ms4/vertex-fine-leaf-3/requirements-calibration.txt) | Calibration environment |
+| [rag_provenance.json](../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json) | Recovered 21-vector index, source and checksums |
+| [deployment_verification.json](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json) | Build source, cloud revision, traffic, four live test runs |
+| [local_cloud_comparison.json](../ml/results/ms4/vertex-fine-leaf-3/local_cloud_comparison.json) | Eight samples, maximum returned confidence difference 0.0 |
+| [cloud_gemini_logging.json](../ml/results/ms4/vertex-fine-leaf-3/cloud_gemini_logging.json) | Candidate embedding and generation success |
+| [testing_verification.json](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json) | Local backend 96 passed / 95.80%, ML 41 / 52.39%, frontend 36 / 97.41% lines |
 
 ## Live application / monitoring
 
-| Resource | Link |
+| Resource | Link or identifier |
 |---|---|
-| Local UI (after Compose) | http://localhost:5173 |
-| Local API schema (after Compose) | http://localhost:8000/docs |
-| Cloud Run current API | https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
-| Cloud Run model health | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health |
-| Cloud Monitoring dashboard | **Add authenticated Console deep link** |
-| Vertex AI Custom Jobs / Pipeline | **Add authenticated Console deep links** |
+| Local UI | http://localhost:5173 (start Compose first) |
+| Local API | http://localhost:8000/docs |
+| Production API | https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| Production health | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health |
+| Production RAG | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status |
+| Tagged revision | https://ms4-e5f2014---converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| Cloud Run console | [Cloud Run](https://console.cloud.google.com/run?project=omega-scope-507518-s3), service `converter-iq-api`, region `us-central1`, revision `converter-iq-api-00003-fah` |
+| Vertex AI console | [Vertex AI](https://console.cloud.google.com/vertex-ai?project=omega-scope-507518-s3), Training → Custom jobs → `872159363618308096` |
+| Artifact Registry console | [Artifact Registry](https://console.cloud.google.com/artifacts?project=omega-scope-507518-s3), `convert-iq/backend`, tag `cnn-ms4-40ba3cb5-e5f2014-20261128-190612` |
+| Cloud Logging | [Logs Explorer](https://console.cloud.google.com/logs/query?project=omega-scope-507518-s3), revision `converter-iq-api-00003-fah`, request ID `ms4-e5f2014-rag-smoke`, event `gemini_call` |
+| Cloud Monitoring | [Monitoring](https://console.cloud.google.com/monitoring?project=omega-scope-507518-s3); historical [dashboard screenshot](ms3/monitoring-dashboard.png); exact authenticated dashboard link to be confirmed by team |
 
-## Pre-evaluation checklist
+## Final review checklist
 
-- [ ] Open the **final** `milestone4` green Actions run, not an earlier feature branch run.
-- [ ] Confirm build ml/api/web, backend tests, ML tests, frontend tests and browser E2E.
-- [ ] Check `/api/health` reports the intended model version; verify model provenance.
-- [ ] If Vertex promotion completes, replace old `582389c0` status throughout docs.
-- [ ] Test links signed in as a team member; keep sensitive credentials out of the repository.
+- [ ] Review and merge the model integration PR, then Section C PR #17; confirm final `milestone4` CI and record its exact run URL.
+- [ ] Confirm independent builds, backend/ML/frontend tests and Playwright E2E; retain coverage artifacts.
+- [ ] Verify relative links and Mermaid rendering in the integrated branch.
+- [ ] Verify a fresh clone's CNN health/version; check production health and RAG status.
+- [ ] Confirm authenticated console and W&B links under team access. Do not publish tokens or keys.
