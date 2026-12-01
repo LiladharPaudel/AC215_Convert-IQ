@@ -77,4 +77,19 @@ The DVC serving package has been uploaded and verified.
 The local serving copy matches the DVC package.
 
 Local runtime regression testing and Cloud Run
-redeployment must be verified before final submission.
+redeployment have been completed and verified.
+
+- Cloud Run revision: `converter-iq-api-00003-fah`
+- Model version: `cnn-k5-a040-T1.01-40ba3cb5`
+- Production traffic: 100% at deployment verification
+- Local API regression tests: 12/12 passed
+- Production API regression tests: 12/12 passed
+- Local/cloud prediction consistency: 8/8 samples matched,
+  with zero difference in returned episode confidence.
+
+Deployment and verification evidence:
+
+- [Deployment verification](../../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json)
+- [Local/cloud comparison](../../ml/results/ms4/vertex-fine-leaf-3/local_cloud_comparison.json)
+- [Testing verification](../../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json)
+- [Deployment and rollback instructions](../../mlops/README_DEPLOY.md)

@@ -52,7 +52,7 @@ def test_model_version_consistency():
     expected = f"cnn-k5-a040-T{temperature:.2f}-{model_hash[:8]}"
 
     assert metadata["model_version"] == expected
-    assert metadata["dvc_pointer"] == str(POINTER)
+    assert metadata["dvc_pointer"] == POINTER.as_posix()
     assert metadata["dvc_directory_md5"] in (
         ROOT / POINTER
     ).read_text()
