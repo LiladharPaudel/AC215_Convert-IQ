@@ -8,7 +8,7 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). Merge both MS4 review branches before treating these instructions as the integrated submission.
+> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). Merge PRs #18, #19 and #17 (including notebook cleanup) before treating these instructions as the integrated submission.
 
 ```
 AC215_Convert-IQ/
@@ -29,24 +29,25 @@ AC215_Convert-IQ/
 ├── ml/                 data pipeline + 1D-CNN training container (see ml/README.md)
 │   ├── src/            preprocess.py (stage 1: ingestion + split)
 │   ├── modeling/       train_baselines.py, train_final_cnn.py, inference.py, results JSON (stage 2)
-│   ├── notebooks/      EDA and modelling notebooks (exploration record)
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml
 ├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence (evidence/), Milestone 3 evidence (ms3/)
 ├── mlops/              Cloud Run deployment: deploy script, Dockerfile.cloudrun, cloudbuild.yaml (see mlops/README_DEPLOY.md)
 ├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-baselines, ml-train, ml-evaluate, ml-infer
 ├── extract_real_samples.py  selects the real Zenodo sample episodes from the held-out test split
-└── pyproject.toml      root uv environment for the notebooks only
+└── pyproject.toml      root development environment (not required for containerized serving)
 ```
 
 Mapping to the course template: `backend/`, `frontend/` and `ml/` are the
-per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
-`reports/` and the mock-up.
+per-container `src/*` folders; `docs/` holds `reports/` and the mock-up.
+The obsolete notebooks are removed as part of PR #17; historical results are retained.
+The executable ML workflow uses Python scripts under `ml/src/` and
+`ml/modeling/`; historical experiment results remain under `ml/experiments/`.
 
 
 ## Milestone 4: architecture, CI, and evidence
 
-**Integration status (Nov 28, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)) and Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)) are merged. Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) and the [model integration branch](https://github.com/LiladharPaudel/AC215_Convert-IQ/tree/feature/ms4-recalibration) are under separate review. The latter has been deployed to Cloud Run; final integrated CI and merge are still to be confirmed.
+**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)) and Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)) were merged in the A/B baseline. The model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are to be integrated in that order, with notebook cleanup included in PR #17. Cloud Run deployment is verified; final integrated CI is a separate submission check.
 
 **Architecture:** React/Vite frontend (5173) → Nginx `/api` proxy → FastAPI (8000) → calibrated CNN, with separate local ChromaDB (8001) and optional Vertex AI RAG. Cloud Run hosts the backend with an embedded Chroma index. The UI displays an amber rules-backend notice and keeps History in memory only. Photo ingestion is not implemented (HTTP 501). See [DESIGN.md](docs/DESIGN.md).
 
@@ -54,7 +55,7 @@ per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
 
 **Deployment:** Cloud Run revision `converter-iq-api-00003-fah` received 100% traffic after candidate validation. The image source commit is `e5f2014`; later test/evidence commit `a2a226b` does not change application runtime. Production live tests: 12/12 passed; eight real episodes match local results on episode and cycle labels, fault IDs and returned episode confidence. The recovered 21-chunk RAG index is compatible with `gemini-embedding-001` (768 dimensions); candidate embedding and generation succeeded with structured logs. See [deployment evidence](ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json).
 
-**CI and testing:** five reusable workflows, eight expanded jobs, independent `ml`, `api` and `web` image builds. Local measured coverage: backend 95.80% with TensorFlow, ML modeling 52.39%, frontend lines 97.41%. See [manual testing guide](docs/TESTING.md), [all evidence links](docs/PROJECT_LINKS.md) and the [frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
+**CI and testing:** five reusable workflows, eight expanded jobs, independent `ml`, `api` and `web` image builds. Measured coverage: backend 95.80% with TensorFlow (94.91% in lightweight CI), ML modeling 68.73% with PR #19, frontend lines 97.41%. See [manual testing guide](docs/TESTING.md), [all evidence links](docs/PROJECT_LINKS.md) and the [frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
 
 ## Changes since Milestone 2
 
@@ -94,7 +95,7 @@ For the integrated MS4 submission, Docker Compose is the recommended path. A nat
 
 ## Run with Docker:
 
-Prerequisites: Git, Docker Engine/Desktop with Compose v2, and sufficient disk space for the TensorFlow image. Start Docker before running these commands. After both review branches are integrated:
+Prerequisites: Git, Docker Engine/Desktop with Compose v2, and sufficient disk space for the TensorFlow image. Start Docker before running these commands. After the MS4 review branches are integrated:
 
 ```bash
 git clone https://github.com/LiladharPaudel/AC215_Convert-IQ.git
@@ -135,47 +136,62 @@ For MS4 basic prediction the Compose startup above is sufficient. `run_pipeline.
 | GET    | `/api/rag/status` | –                            | `{available, collection, chunks, embedding_model, reason}`         |
 | POST   | `/api/rag/explain` | JSON: verdict, episode, question | cited explanation + retrieved passages |
 
-Historical MS3 `/api/predict` response (abridged, older CNN; illustrative schema, not current confidence/latency evidence, real Zenodo sample `episode_grid_phase_disconnection.json`):
+Run a current `/api/predict` example after starting the CNN service:
 
-```json
-{
-  "episode": {"filename": "episode_grid_phase_disconnection.json", "n_cycles": 29, "samples_per_phase": 20,
-              "phases": 3, "sample_rate_hz": 1000, "source": "file"},
-  "verdict": {"label": "Grid Phase Disconnection", "healthy": false, "confidence": 1.0,
-              "alternatives": [{"label": "Healthy / Normal Operation", "probability": 0.0},
-                               {"label": "Grid Disturbance", "probability": 0.0}],
-              "first_fault_cycle": 18},
-  "cycles": [{"index": 0, "rms": [4302.6, 4200.6, 4208.3], "unbalance": 0.0154, "distortion": 0.0016,
-              "label": "Healthy / Normal Operation", "confidence": 0.9958, "healthy": true, "fault_id": 0},
-             ...,
-             {"index": 18, "rms": [933.3, 1106.0, 911.5], "unbalance": 0.1244, "distortion": 0.6681,
-              "label": "Grid Phase Disconnection", "confidence": 1.0, "healthy": false, "fault_id": 13}, ...],
-  "waveform": [[...60 values...], ...],
-  "in_distribution": true,
-  "inference_ms": 93.0,
-  "model_version": "cnn-k5-a040-T1.14-582389c0",
-  "model_backend": "cnn",
-  "taxonomy": "converteriq_product_8_including_healthy"
-}
+```bash
+curl -fsS -F 'file=@backend/sample_data/real_candidates/episode_grid_phase_disconnection.json;type=application/json' \
+  http://localhost:8000/api/predict
 ```
 
-`first_fault_cycle` is 0-based: index 18 is the 19th cycle, the first of the 11 fault cycles in this episode.
+The response includes `episode`, `verdict` (label, confidence, alternatives and first fault cycle), `cycles`, `waveform`, `in_distribution`, `inference_ms`, `model_version`, `model_backend` and `taxonomy`. For MS4, require `model_version` = `cnn-k5-a040-T1.01-40ba3cb5` and `model_backend` = `cnn`. The first fault cycle is zero-based. See [API contract](docs/DESIGN.md#6-api-contract) and [live regression instructions](docs/TESTING.md#52-execute-the-live-regression-suite). Confidence and latency are measured at runtime, not copied from the historical MS3 response.
 
 ## Testing
 
-Follow [manual testing instructions](docs/TESTING.md) for all commands, dependencies, skipped tests, coverage reports and uncovered code. The measured Nov 27–28 results are:
+Follow [manual testing instructions](docs/TESTING.md) for all commands, dependencies, skipped tests, coverage reports and uncovered code. The following results combine the Nov 27–28 local runs with the subsequent PR #18 CI review and PR #19 ML helper tests:
 
 | Suite | Result | Coverage |
 |---|---|---|
 | Backend with TensorFlow | 96 passed, 12 live-only skipped | 95.80% (`backend/app`) |
-| ML | 41 passed | 52.39% (`ml/modeling`) |
+| Backend lightweight CI (PR #18) | 95 passed, 13 skipped | 94.91% (`backend/app`) |
+| ML (PR #19) | 50 passed | 68.73% (`ml/modeling`) |
 | Frontend | 36 passed in 9 files | 97.41% statements/lines; 89.01% branches; 70.83% functions |
 | Artifact validation | 8 passed (included in Backend count) | Not counted as runtime coverage |
 | Real CNN | 1 passed (included in Backend count) | Actual Vertex weights loaded |
 | Live API | 12 passed separately in each of four environments | Integration, not unit coverage |
-| Playwright E2E | 7 cases in source | Final integrated CI pending verification |
+| Playwright E2E | 7 cases; PR CI passed | Final integrated run to be confirmed |
 
-The 12 live-only skips require an active API and were verified separately. Lightweight CI may skip the TensorFlow-specific test as well. Coverage is scoped to measured source files; the MS4 calibration script and shell build script are not included in these percentages. See [testing evidence](ml/results/ms4/vertex-fine-leaf-3/testing_verification.json).
+The 12 live-only skips require an active API and were verified separately. Lightweight CI also skips the TensorFlow-specific test. Earlier PR #17 and #18 revisions passed all 16 checks, including E2E; PR #19 reports all eight workflow jobs green. Verify the latest revisions and the final integrated `milestone4` run separately. Coverage is scoped to measured source files; the MS4 calibration script and shell build script are not included in these percentages. See [testing evidence](ml/results/ms4/vertex-fine-leaf-3/testing_verification.json).
+
+### Run the tests
+
+Run these commands from the repository root with Python 3.11, uv, Node.js 20/npm and Docker Compose available. See [TESTING.md](docs/TESTING.md) for the TensorFlow-enabled run, expected counts, coverage scope and troubleshooting.
+
+```bash
+# Backend lint and lightweight tests (no running API required)
+(cd backend && uv sync --locked && uv run --locked ruff check . && \
+  uv run --locked pytest --cov=app --cov-report=term-missing \
+  --cov-report=xml --cov-fail-under=50 -rs)
+
+# ML helper tests (no real TensorFlow training)
+(cd ml && uv run --no-project --python 3.11 \
+  --with numpy --with scikit-learn --with pytest --with pytest-cov \
+  python -m pytest modeling -v --cov --cov-report=term --cov-report=xml)
+
+# Frontend lint, unit tests and build
+(cd frontend && npm ci && npm run lint && npm run test:coverage && npm run build)
+```
+
+Start the local CNN stack using the platform-specific Compose command in [Run with Docker](#run-with-docker) and confirm API health before running live API and browser tests:
+
+```bash
+(cd backend && API_BASE_URL=http://localhost:8000 EXPECTED_MODEL_BACKEND=cnn \
+  uv run --locked pytest tests/integration/test_live_api.py -v -rs)
+
+(cd frontend && npm ci && npx playwright install chromium && \
+  BASE_URL=http://localhost:5173 npm run test:e2e)
+```
+
+Expect 12 live API tests without skips and seven browser tests. On Linux, install Chromium system dependencies with `npx playwright install --with-deps chromium` if necessary. Stop the local stack using the same Compose files used at startup.
 
 ## Input format
 

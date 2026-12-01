@@ -1,6 +1,6 @@
 # ConverterIQ — Milestone 4 Evidence and Live Links
 
-Status recorded November 28, 2026. The model integration branch has been deployed; the two review branches must still be integrated and final CI checked. Some links require the team's GitHub, W&B or Google Cloud access. Never commit credentials.
+Status updated December 1, 2026. The model integration branch has been deployed; integrate PRs #18, #19 and #17 (including notebook cleanup), then check final CI. Some links require the team's GitHub, W&B or Google Cloud access. Never commit credentials.
 
 ## MS4 — direct navigation
 
@@ -10,7 +10,8 @@ Status recorded November 28, 2026. The model integration branch has been deploye
 | Section A | [PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) | Backend, CI, RAG robustness |
 | Section B | [PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) | Frontend, E2E, fallback notice |
 | Section C | [PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17) | Design, testing, README and links |
-| Model integration | [feature/ms4-recalibration](https://github.com/LiladharPaudel/AC215_Convert-IQ/tree/feature/ms4-recalibration) | New CNN, calibration, deployment and tests; PR number to be added after opening |
+| Model integration | [PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) | New CNN, calibration, deployment and tests |
+| ML helper tests | [PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19), [CI run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46609237113) | 50 ML tests, 68.73% coverage; `train_final_cnn.py` 62% (fake TensorFlow) |
 | Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
 | Testing/evidence | [a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b) | Eight new artifact tests, real CNN test, deployment/test evidence |
 | GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Final integrated run link to be added after merge; download coverage and Playwright reports |
@@ -34,7 +35,7 @@ Status recorded November 28, 2026. The model integration branch has been deploye
 
 ## MS4 machine-readable evidence
 
-The relative paths below resolve when both review branches are integrated. Until then, open the corresponding files in the model integration branch.
+The relative paths below resolve when the review branches are integrated. Until then, open the corresponding files in the model integration branch.
 
 | File | Evidence |
 |---|---|
@@ -46,7 +47,7 @@ The relative paths below resolve when both review branches are integrated. Until
 | [deployment_verification.json](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json) | Build source, cloud revision, traffic, four live test runs |
 | [local_cloud_comparison.json](../ml/results/ms4/vertex-fine-leaf-3/local_cloud_comparison.json) | Eight samples, maximum returned confidence difference 0.0 |
 | [cloud_gemini_logging.json](../ml/results/ms4/vertex-fine-leaf-3/cloud_gemini_logging.json) | Candidate embedding and generation success |
-| [testing_verification.json](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json) | Local backend 96 passed / 95.80%, ML 41 / 52.39%, frontend 36 / 97.41% lines |
+| [testing_verification.json](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json) | Historical Nov 28 local run: backend 96 passed / 95.80%, ML 41 / 52.39%, frontend 36 / 97.41% lines; superseding ML results are in PR #19 |
 
 ## Live application / monitoring
 
@@ -66,7 +67,7 @@ The relative paths below resolve when both review branches are integrated. Until
 
 ## Final review checklist
 
-- [ ] Review and merge the model integration PR, then Section C PR #17; confirm final `milestone4` CI and record its exact run URL.
+- [ ] Review and merge #18, #19, #17 (including notebook cleanup); confirm green `milestone4` CI after each merge and record the final run URL.
 - [ ] Confirm independent builds, backend/ML/frontend tests and Playwright E2E; retain coverage artifacts.
 - [ ] Verify relative links and Mermaid rendering in the integrated branch.
 - [ ] Verify a fresh clone's CNN health/version; check production health and RAG status.

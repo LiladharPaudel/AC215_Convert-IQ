@@ -1,6 +1,6 @@
 # ConverterIQ — Milestone 4 Design
 
-> **MS4 design — November 28, 2026.** This describes the merged A/B baseline (`9656087`) together with the separately reviewed Vertex model integration (`e5f2014`, testing/evidence `a2a226b`). The Cloud Run deployment has been verified; the final combined branch and CI must still be reviewed. See [project links](PROJECT_LINKS.md) and [test guide](TESTING.md).
+> **MS4 design — updated December 1, 2026.** This describes the merged A/B baseline (`9656087`) together with the separately reviewed Vertex model integration (`e5f2014`, testing/evidence `a2a226b`). The Cloud Run deployment has been verified; the final combined branch and CI must still be reviewed. See [project links](PROJECT_LINKS.md) and [test guide](TESTING.md).
 
 ## 1. Problem, user and goals
 
@@ -59,6 +59,20 @@ flowchart TD
     J --> K[Display answer and supporting passages]
     I -- No --> L[Continue diagnosis without assistant]
 ```
+
+### 2.3 UI screenshots
+
+The following actual application screenshots are retained from MS3 as historical UI evidence; they illustrate the diagnosis layout, waveform and cycle timeline, not current MS4 confidence or model-version verification.
+
+![Healthy episode diagnosis](ms3/frontend-cnn-healthy.jpg)
+
+*Healthy episode — historical MS3 UI.*
+
+![Grid phase disconnection diagnosis](ms3/frontend-cnn-grid-phase-disconnection.jpg)
+
+*Grid phase disconnection — historical MS3 UI.*
+
+Current MS4 runtime verification is documented in [section 8.2](#82-calibration-and-runtime-acceptance) and the [testing guide](TESTING.md).
 
 ## 3. Solution architecture (system responsibilities)
 
@@ -251,7 +265,7 @@ The local Compose API talks to a separate ChromaDB service. The Cloud Run API im
 
 The validation NLL decreased from 0.398681 to 0.398666. The new T is closer to 1 and improves test NLL/ECE relative to applying the old model's T, but **does not improve test NLL/ECE relative to the uncalibrated Vertex model**. It is retained as the validation-fitted calibration, not as evidence of a general calibration improvement. The grouped eight categories are not separately calibrated.
 
-The 12 live regression cases passed separately in local Compose, the local Cloud Run image, the zero-traffic cloud candidate and production. Eight real episodes matched on labels, cycle labels, fault IDs and returned episode confidence (maximum difference 0.0). This is a finite-sample check. The new real CNN test also loaded the actual serving files, and eight artifact-validation tests passed. Final integrated CI/E2E is still pending verification.
+The 12 live regression cases passed separately in local Compose, the local Cloud Run image, the zero-traffic cloud candidate and production. Eight real episodes matched on labels, cycle labels, fault IDs and returned episode confidence (maximum difference 0.0). This is a finite-sample check. The new real CNN test also loaded the actual serving files, and eight artifact-validation tests passed. Earlier PR #17 and #18 revisions passed all 16 checks including E2E. PR #19 reports 50 ML tests and 68.73% modeling coverage. Verify the latest PR revisions and the final integrated CI separately.
 
 Evidence: [model metadata](../models/cnn/metadata.json), [model provenance](../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json), [calibration comparison](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json), [RAG provenance](../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json), [deployment verification](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json), [testing verification](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json). For authorized deployment and rollback, see [deployment guide](../mlops/README_DEPLOY.md).
 
@@ -265,7 +279,7 @@ Evidence: [model metadata](../models/cnn/metadata.json), [model provenance](../m
 
 ## 10. MS4 design review checklist
 
-- [ ] Check Mermaid rendering in GitHub and relative links after both review branches merge.
+- [ ] Check Mermaid rendering in GitHub and relative links after the review branches merge.
 - [x] UI wireframe checked against Section B; fallback notice implemented; photo endpoint returns 501.
 - [x] Prediction and RAG flows documented against the A/B baseline; candidate RAG invocation verified.
 - [x] Vertex provenance and temperature verified against the selected artifact and metadata.

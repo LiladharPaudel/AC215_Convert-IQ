@@ -2,7 +2,7 @@
 
 ## 1. Test scope and prerequisites
 
-This guide describes how to reproduce the MS4 tests without deploying anything to Google Cloud. Run it from a checkout containing both the MS4 model integration and documentation changes. The recorded results below are from November 27–28, 2026; final integrated GitHub Actions results must be checked separately.
+This guide describes how to reproduce the MS4 tests without deploying anything to Google Cloud. Run it from a checkout containing both the MS4 model integration and documentation changes. Results below combine November 27–28, 2026 local runs, the subsequent PR #18 CI review and PR #19 ML helper tests. Earlier PR #17 and #18 revisions passed all 16 checks including E2E; PR #19 reports all eight jobs green. Verify the latest PR revisions and final integrated GitHub Actions run separately.
 
 Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 20 and npm for native frontend tests; Docker with Compose v2 for live API, browser and image tests. The CNN serving artifacts are tracked in `models/cnn/`, so ordinary local prediction and the automated tests do not require DVC pull, GCP credentials, W&B or a training dataset. Real Gemini calls require authorized Vertex access and a populated index; see [deployment instructions](../mlops/README_DEPLOY.md). Do not commit credentials.
 
@@ -13,7 +13,7 @@ Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 2
 | Artifact/build validation | `backend/tests/unit/test_vertex_artifacts.py` | pytest; checksums, version consistency and rejection of invalid build inputs; isolated temporary fixtures, no real Docker invocation |
 | Real CNN | `backend/tests/unit/test_serving.py::test_real_cnn_artifact` | pytest + TensorFlow; actual Vertex serving files and inference, not a fake model |
 | Live API | `backend/tests/integration/test_live_api.py` | pytest / HTTPX; actual API/CNN, invalid input and eight labeled real sample episodes |
-| ML | `ml/modeling/test_*.py` | pytest; preprocessing, metrics, calibration, mapping, validation, baseline training helpers, mocked W&B |
+| ML | `ml/modeling/test_*.py` | pytest; preprocessing, metrics, calibration, mapping, validation, baseline training helpers, CNN training helpers (fake TensorFlow), mocked W&B |
 | Frontend | `frontend/src/**/*.test.{js,jsx}` | Vitest, React Testing Library, jsdom; nine files |
 | Browser system tests | `frontend/e2e/diagnosis.spec.js`, `bad-file.spec.js` | Playwright Chromium; seven user-flow tests |
 | Independent builds | `.github/workflows/ci-build.yml` | Docker; independently build and smoke-check ML, API and web images |
@@ -22,21 +22,21 @@ Unit tests check isolated functions and components. Integration tests check inte
 
 ## 2. Measured results and acceptance criteria
 
-| Suite / metric | Observed local result | Scope / notes |
+| Suite / metric | Observed result | Scope / notes |
 |---|---|---|
 | Backend lint | Pass | Ruff |
-| Backend lightweight suite (before new tests) | 87 passed, 13 skipped; 94.91% | `backend/app`; no TensorFlow / live API |
+| Backend lightweight CI (PR #18) | 95 passed, 13 skipped; 94.91% | `backend/app`; no TensorFlow / live API during coverage run |
 | Final Backend suite with TensorFlow | **96 passed, 12 skipped; 95.80%** | 108 collected, zero failures; 753 of 786 statements executed; 12 live-only tests run separately |
 | New artifact validation | 8 passed | Included in the 96, not additional unique tests |
 | Real CNN artifact | 1 passed | Included in the 96; TensorFlow 2.21.0, Keras 3.15.1 |
-| ML | **41 passed; 52.39%** | `ml/modeling`; 186 of 355 statements executed; no TensorFlow |
+| ML (PR #19) | **50 passed; 68.73%** | `ml/modeling`; 244 of 355 statements executed; fake TensorFlow for CNN helpers, no actual training |
 | Frontend lint and tests | **36 passed** across nine files | Statements 97.41%, branches 89.01%, functions 70.83%, lines 97.41% |
 | Live API | 12/12 passed in each tested environment | Local Compose, local Cloud Run image, tagged cloud candidate, production URL |
 | Local/cloud predictions | Eight sample episodes matched | Episode labels, cycle labels, fault IDs and returned episode confidence; maximum confidence difference 0.0 |
 | Cloud RAG | Candidate request passed | Five retrieved passages, successful embedding and generation logs; production index status checked after promotion |
-| Browser E2E | Seven cases in source | Final integrated CI result pending verification; not claimed as a new local run |
+| Browser E2E | Seven cases; PR CI passed | Final integrated CI to be confirmed; not claimed as a new local run |
 
-The [official MS4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/) set a minimum 50% coverage for API/backend and require manual test instructions. This project additionally enforces 50% for ML modeling and for each frontend coverage metric. The local TensorFlow-enabled Backend result is not necessarily the CI result: without TensorFlow, the expected count after the new tests is 95 passed / 13 skipped, subject to the actual CI output.
+The [official MS4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/) set a minimum 50% coverage for API/backend and require manual test instructions. This project additionally enforces 50% for ML modeling and for each frontend coverage metric. The local TensorFlow-enabled Backend result differs from lightweight CI: PR #18 reported 95 passed / 13 skipped without TensorFlow. PR #19 increased ML coverage from 52.39% to 68.73%.
 
 ## 3. Run tests manually — Backend and ML (no Docker required)
 
@@ -102,7 +102,7 @@ uv run --no-project --python 3.11 \
 cd ..
 ```
 
-Expect 41 passed and 52.39% coverage; report: `ml/coverage.xml`. `ml/pyproject.toml` sets the coverage scope to `modeling`, excludes test files, and enforces the 50% floor. This lightweight command does not train the CNN or import TensorFlow for actual training. It does not measure coverage of `ml/ms4/compare_temperatures.py`.
+Expect 50 passed and 68.73% coverage after integrating PR #19; report: `ml/coverage.xml`. `ml/pyproject.toml` sets the coverage scope to `modeling`, excludes test files, and enforces the 50% floor. The CNN helper tests use a fake TensorFlow module to verify scaling, class weighting, layer configuration and callback behavior; this lightweight command does not execute the real training loop. It does not measure coverage of `ml/ms4/compare_temperatures.py`.
 
 ## 4. Run tests manually — Frontend (no API required for unit tests)
 
@@ -282,7 +282,7 @@ Five reusable workflows expand into eight jobs. Backend lightweight coverage pre
 | Scope | Remaining uncovered code / limitations |
 |---|---|
 | Backend, final local TF run | 33 of 786 statements not executed. `features.py` 18, 29, 33; `main.py` 64, 67–68, 133–154, 184–186; `model.py` 44, 46; `observability.py` 61, 66, 100–102; `rag/cli.py` 62; `serving.py` 76, 96, 119, 135, 175–178. Exact lines are reported by coverage, and may shift after source edits. |
-| ML | 169 of 355 statements not executed; `evaluate.py` 45% (57–113, 117); `inference.py` 65% (91–108, 129, 182–205, 209); `train_baselines.py` 98% (126); `train_final_cnn.py` 0% (1–278); mapping and W&B helpers 100%. Full TensorFlow training is outside lightweight execution but counted in the denominator. |
+| ML | 111 of 355 statements not executed; `evaluate.py` 45% (57–113, 117); `inference.py` 65% (91–108, 129, 182–205, 209); `train_baselines.py` 98% (126); `train_final_cnn.py` 62% (149–274, 278); mapping and W&B helpers 100%. Full TensorFlow training is outside lightweight execution but counted in the denominator. |
 | Frontend | Uncovered line references in local report: `App.jsx` 45–54; `api.js` 20–23; `AssistantPanel.jsx` 33, 39–41, 82; `BackendNotice.jsx` 15; `DiagnosisPanel.jsx` 27; `Results.jsx` 17, 81; `UploadZone.jsx` 24, 42; `WaveformScope.jsx` 11–12, 27. Some are branch/function gaps despite full statement coverage. |
 | MS4 calibration comparison and build script | Outside the existing runtime coverage scopes; comparison script was actually executed and reproduced byte-for-byte output, not independently unit-tested. Build validation has eight dedicated checks but not complete script coverage. |
 | RAG | Mocked unit tests exercise software behavior; a single successful real cloud smoke test does not establish hallucination rate, retrieval quality, or real-service failure/retry performance. |
@@ -299,6 +299,7 @@ Five reusable workflows expand into eight jobs. Backend lightweight coverage pre
 - [Calibration comparison](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json)
 - [Model metadata](../models/cnn/metadata.json) · [Deployment guide](../mlops/README_DEPLOY.md)
 - [Section A PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) · [Section B PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) · [Section C PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)
+- [Model integration PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) · [ML helper tests PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)
 - [Runtime image source commit e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) · [Testing/evidence commit a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b)
 - [Frontend demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) · [Design](DESIGN.md) · [Project Links](PROJECT_LINKS.md)
 
