@@ -1,0 +1,82 @@
+{
+  "verified_at_utc": "2026-12-01T19:44:29.115782+00:00",
+  "project": "chingc28-harvard-university/converter-iq",
+  "runs": [
+    {
+      "name": "solar-star-4",
+      "id": "zffp1p82",
+      "url": "https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/zffp1p82",
+      "state": "finished",
+      "group": "ms4-baseline-comparison",
+      "job_type": "train-baselines",
+      "config": {
+        "n_train": 270235,
+        "n_test": 57639,
+        "input_features": 60,
+        "models": [
+          "decision_tree",
+          "random_forest"
+        ],
+        "random_state": 42,
+        "rf_n_estimators": 200
+      },
+      "summary": {
+        "decision_tree/accuracy": 0.8610662919204011,
+        "decision_tree/balanced_accuracy": 0.6400329672879409,
+        "decision_tree/macro_f1": 0.6405014324285778,
+        "decision_tree/weighted_f1": 0.859717222843609,
+        "random_forest/accuracy": 0.8841409462343205,
+        "random_forest/balanced_accuracy": 0.6227902703388773,
+        "random_forest/macro_f1": 0.6344130825893508,
+        "random_forest/weighted_f1": 0.8685894706764097
+      },
+      "metric_count": 8
+    },
+    {
+      "name": "ms4-vertex-cnn-test-evaluation",
+      "id": "focirm7a",
+      "url": "https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/focirm7a",
+      "state": "finished",
+      "group": "ms4-baseline-comparison",
+      "job_type": "evaluate-cnn",
+      "config": {
+        "architecture": "1d-cnn",
+        "ece_bins": 15,
+        "evaluation_source": "previously_exported_logits",
+        "model_md5": "40ba3cb5896549a5a9bb00688cb55be9",
+        "n_train": 270235,
+        "n_test": 57639,
+        "num_classes": 48,
+        "retrospective_logging": true,
+        "source_model_artifact": "run-9gt02kv9-final_cnn_k5_alpha040.keras:v0",
+        "source_training_name": "fine-leaf-3",
+        "source_training_run": "9gt02kv9",
+        "temperature": 1.0121313057324515,
+        "test_logits_sha256": "36d62a31066930fd36b93e1cc95c3c3a440bda0fb85351bd2b0b0fd23a13ce81",
+        "x_test_sha256": "fc831cc6434b52ad2c3b2fb07ed13fdcbc3a39c4b98e52bccb0f56ce22ffd2e7",
+        "y_test_sha256": "3222caa0527127802f0a49658fee7f1816c3eb45ec2f49e1fe27914f626a687a"
+      },
+      "summary": {
+        "test/calibrated/accuracy": 0.7964225611131353,
+        "test/calibrated/accuracy_8": 0.8552022068391193,
+        "test/calibrated/balanced_accuracy": 0.7352454920071118,
+        "test/calibrated/brier": 0.21435674528749019,
+        "test/calibrated/ece_15": 0.05407049022374573,
+        "test/calibrated/macro_f1": 0.6557258595585959,
+        "test/calibrated/macro_f1_8": 0.7927051642546818,
+        "test/calibrated/nll": 0.3838063710005902,
+        "test/calibrated/weighted_f1": 0.8272538023511453,
+        "test/raw/accuracy": 0.7964225611131353,
+        "test/raw/accuracy_8": 0.8552889536598484,
+        "test/raw/balanced_accuracy": 0.7352454920071118,
+        "test/raw/brier": 0.21443718730324918,
+        "test/raw/ece_15": 0.05378608102607125,
+        "test/raw/macro_f1": 0.6557258595585959,
+        "test/raw/macro_f1_8": 0.7927759472124773,
+        "test/raw/nll": 0.3836944441224108,
+        "test/raw/weighted_f1": 0.8272538023511453
+      },
+      "metric_count": 18
+    }
+  ]
+}

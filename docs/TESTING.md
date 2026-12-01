@@ -301,6 +301,6 @@ Five reusable workflows expand into eight jobs. Backend lightweight coverage pre
 - [Section A PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) · [Section B PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) · [Section C PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)
 - [Model integration PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) · [ML helper tests PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)
 - [Runtime image source commit e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) · [Testing/evidence commit a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b)
-- [Frontend demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) · [Design](DESIGN.md) · [Project Links](PROJECT_LINKS.md)
+- [Historical Section B frontend demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) · [Design](DESIGN.md) · [Project Links](PROJECT_LINKS.md)
 
 The final submission gate is green CI on the integrated `milestone4` commit, verified coverage/report artifacts and a working fresh-clone local stack. The November 28 production image corresponds to `e5f2014`; later test/documentation commits do not change its application runtime. Local results in this guide were recorded before the final merge. Do not replace actual CI results with expected counts or a historical run.

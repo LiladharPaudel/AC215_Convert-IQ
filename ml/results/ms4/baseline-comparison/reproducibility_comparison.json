@@ -1,0 +1,52 @@
+{
+  "models": {
+    "decision_tree": {
+      "accuracy": {
+        "original": 0.8606499071809018,
+        "rerun": 0.8610662919204011,
+        "delta_pp": 0.04163847394992315
+      },
+      "balanced_accuracy": {
+        "original": 0.6409462899056785,
+        "rerun": 0.6400329672879409,
+        "delta_pp": -0.09133226177375775
+      },
+      "macro_f1": {
+        "original": 0.64090053944429,
+        "rerun": 0.6405014324285778,
+        "delta_pp": -0.039910701571221896
+      },
+      "weighted_f1": {
+        "original": 0.8595813760465073,
+        "rerun": 0.859717222843609,
+        "delta_pp": 0.013584679710165748
+      }
+    },
+    "random_forest": {
+      "accuracy": {
+        "original": 0.8843491386040702,
+        "rerun": 0.8841409462343205,
+        "delta_pp": -0.020819236974967126
+      },
+      "balanced_accuracy": {
+        "original": 0.6235554456465735,
+        "rerun": 0.6227902703388773,
+        "delta_pp": -0.07651753076961532
+      },
+      "macro_f1": {
+        "original": 0.6348800705097783,
+        "rerun": 0.6344130825893508,
+        "delta_pp": -0.04669879204275418
+      },
+      "weighted_f1": {
+        "original": 0.8686812611220219,
+        "rerun": 0.8685894706764097,
+        "delta_pp": -0.00917904456122498
+      }
+    }
+  },
+  "maximum_absolute_delta_pp": 0.09133226177375775,
+  "reference_threshold_pp": 0.1,
+  "all_differences_below_threshold": true,
+  "exact_reproducibility": false
+}

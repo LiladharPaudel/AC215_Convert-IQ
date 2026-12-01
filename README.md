@@ -31,7 +31,7 @@ AC215_Convert-IQ/
 │   ├── modeling/       train_baselines.py, train_final_cnn.py, inference.py, results JSON (stage 2)
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml
-├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence (evidence/), Milestone 3 evidence (ms3/)
+├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence (evidence/), Milestone 3/4 evidence (ms3/, ms4/)
 ├── mlops/              Cloud Run deployment: deploy script, Dockerfile.cloudrun, cloudbuild.yaml (see mlops/README_DEPLOY.md)
 ├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-baselines, ml-train, ml-evaluate, ml-infer
 ├── extract_real_samples.py  selects the real Zenodo sample episodes from the held-out test split
@@ -55,7 +55,57 @@ The executable ML workflow uses Python scripts under `ml/src/` and
 
 **Deployment:** Cloud Run revision `converter-iq-api-00003-fah` received 100% traffic after candidate validation. The image source commit is `e5f2014`; later test/evidence commit `a2a226b` does not change application runtime. Production live tests: 12/12 passed; eight real episodes match local results on episode and cycle labels, fault IDs and returned episode confidence. The recovered 21-chunk RAG index is compatible with `gemini-embedding-001` (768 dimensions); candidate embedding and generation succeeded with structured logs. See [deployment evidence](ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json).
 
-**CI and testing:** five reusable workflows, eight expanded jobs, independent `ml`, `api` and `web` image builds. Measured coverage: backend 95.80% with TensorFlow (94.91% in lightweight CI), ML modeling 68.73% with PR #19, frontend lines 97.41%. See [manual testing guide](docs/TESTING.md), [all evidence links](docs/PROJECT_LINKS.md) and the [frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
+**CI and testing:** five reusable workflows, eight expanded jobs, independent `ml`, `api` and `web` image builds. Measured coverage: backend 95.80% with TensorFlow (94.91% in lightweight CI), ML modeling 68.73% with PR #19, frontend lines 97.41%. See [manual testing guide](docs/TESTING.md), [all evidence links](docs/PROJECT_LINKS.md) and the [historical Section B frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
+
+### MS4 model comparison and experiment tracking
+
+The Vertex AI-trained CNN and classical baselines were compared on
+57,639 held-out samples using the original 48-class classification task.
+The corresponding test feature and label files were verified to be
+byte-identical using SHA-256.
+
+| Model | Accuracy | Balanced Accuracy | Macro-F1 | Weighted-F1 |
+|---|---:|---:|---:|---:|
+| Decision Tree | 86.11% | 64.00% | 64.05% | 85.97% |
+| Random Forest | **88.41%** | 62.28% | 63.44% | **86.86%** |
+| Vertex 1D-CNN | 79.64% | **73.52%** | **65.57%** | 82.73% |
+
+![MS4 model comparison](ml/results/ms4/baseline-comparison/model_comparison.png)
+
+Random Forest achieves the highest overall accuracy and weighted F1, while the Vertex 1D-CNN achieves the highest balanced accuracy and macro-F1. Relative to Random Forest, the CNN improves balanced accuracy by 11.25 percentage points and macro-F1 by 2.13 percentage points, at the cost of lower overall accuracy and weighted F1.
+
+These results support retaining the CNN for imbalanced fault classification, where performance across classes matters. Performance on specific critical fault classes requires further per-class evaluation.
+
+**Baseline reproducibility:** The Decision Tree and Random Forest
+experiments were rerun with W&B tracking enabled. All eight metrics
+differed from the original results by less than 0.1 percentage points;
+the maximum absolute difference was 0.0913 percentage points.
+This demonstrates close metric-level agreement, not exact numerical
+reproducibility.
+
+**W&B experiment records:**
+
+- [Classical baselines — solar-star-4](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/zffp1p82)
+  (`zffp1p82`): two trained models and eight test metrics.
+- [MS4 CNN test evaluation](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/focirm7a)
+  (`focirm7a`): 18 raw/calibrated test metrics and model/data checksums.
+- [Source CNN training — fine-leaf-3](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9)
+  (`9gt02kv9`): the selected Vertex training artifact.
+
+The CNN evaluation run retrospectively records existing test results
+from saved logits. No additional CNN training or inference was
+performed during logging.
+
+**Evidence:**
+[Baseline W&B summary](docs/ms4/wandb-baseline-summary.png) ·
+[CNN evaluation summary](docs/ms4/wandb-cnn-test-summary.png) ·
+[All five W&B runs](docs/ms4/wandb-all-runs.png) ·
+[Comparison JSON](ml/results/ms4/baseline-comparison/model_comparison.json) ·
+[Reproducibility verification](ml/results/ms4/baseline-comparison/reproducibility_comparison.json) ·
+[W&B verification](ml/results/ms4/baseline-comparison/wandb_run_verification.json) ·
+[Model/data checksum verification](ml/results/ms4/baseline-comparison/model_data_verification.json).
+
+**Limitations:** The final three-model comparison was completed after deployment and was not an automated pre-deployment quality gate. The original logits export manifest recorded the model path but not its checksum at export time. Subsequent verification established that the current model file matches the W&B training artifact and recorded deployment model identity.
 
 ## Changes since Milestone 2
 
@@ -153,7 +203,7 @@ Follow [manual testing instructions](docs/TESTING.md) for all commands, dependen
 |---|---|---|
 | Backend with TensorFlow | 96 passed, 12 live-only skipped | 95.80% (`backend/app`) |
 | Backend lightweight CI (PR #18) | 95 passed, 13 skipped | 94.91% (`backend/app`) |
-| ML (PR #19) | 50 passed | 68.73% (`ml/modeling`) |
+| ML (PR #19) | 50 passed | 68.73% (`ml/modeling`); `train_final_cnn.py` 62% (lightweight tests with fake TensorFlow) |
 | Frontend | 36 passed in 9 files | 97.41% statements/lines; 89.01% branches; 70.83% functions |
 | Artifact validation | 8 passed (included in Backend count) | Not counted as runtime coverage |
 | Real CNN | 1 passed (included in Backend count) | Actual Vertex weights loaded |
@@ -181,7 +231,15 @@ Run these commands from the repository root with Python 3.11, uv, Node.js 20/npm
 (cd frontend && npm ci && npm run lint && npm run test:coverage && npm run build)
 ```
 
-Start the local CNN stack using the platform-specific Compose command in [Run with Docker](#run-with-docker) and confirm API health before running live API and browser tests:
+Start the local CNN stack using the platform-specific Compose command in [Run with Docker](#run-with-docker) and confirm API health:
+
+```bash
+curl -fsS http://localhost:8000/api/health
+```
+
+Require `status: ok`, `model_backend: cnn` and
+`model_version: cnn-k5-a040-T1.01-40ba3cb5`
+before running live API and browser tests:
 
 ```bash
 (cd backend && API_BASE_URL=http://localhost:8000 EXPECTED_MODEL_BACKEND=cnn \
@@ -192,6 +250,48 @@ Start the local CNN stack using the platform-specific Compose command in [Run wi
 ```
 
 Expect 12 live API tests without skips and seven browser tests. On Linux, install Chromium system dependencies with `npx playwright install --with-deps chromium` if necessary. Stop the local stack using the same Compose files used at startup.
+
+### API image smoke test
+
+After integrating the MS4 model artifacts, build the API image
+and verify that the actual CNN loads without falling back to
+the rules backend.
+
+The commands below target Linux AMD64, including when using
+Docker Desktop emulation on Apple Silicon.
+
+```bash
+docker build --platform linux/amd64 -t converteriq-api:ci -f backend/Dockerfile .
+
+docker run --rm --platform linux/amd64 -e MODEL_BACKEND=cnn converteriq-api:ci python -c "from app.serving import load_backend; b = load_backend(); assert type(b).__name__ == 'CnnBackend', b; print('api image OK:', b.version)"
+```
+
+The CNN model, scale, temperature and associated serving metadata
+must be present as documented in [TESTING.md](docs/TESTING.md).
+A successful image build alone does not establish CNN readiness.
+
+### Cloud Run smoke test (optional)
+
+To verify the existing deployed service, without redeploying:
+
+```bash
+REPORT_DIR="$(mktemp -d)"
+OUT="$REPORT_DIR/cloud-run-curl.txt" bash mlops/smoke_test.sh --backend cnn
+echo "Smoke test report: $REPORT_DIR/cloud-run-curl.txt"
+```
+
+Confirm the script targets the approved Cloud Run service before
+execution. URL discovery requires an authorized gcloud session,
+or an explicit service URL can be passed to the script. The smoke
+test also requires an available RAG index. The OUT override saves
+the report outside the repository to preserve historical MS3 evidence.
+Verify the exact model version `cnn-k5-a040-T1.01-40ba3cb5`
+in the health and prediction responses; the script checks the
+backend and version prefix, not the complete version identifier.
+This is a maintainer check and is not required for
+credential-free local testing. See
+[deployment instructions](mlops/README_DEPLOY.md) and
+[TESTING.md](docs/TESTING.md) for the full verification procedure.
 
 ## Input format
 

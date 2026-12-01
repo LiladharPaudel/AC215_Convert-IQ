@@ -29,6 +29,8 @@ Status updated December 1, 2026. The model integration branch has been deployed;
 | Selected Vertex run | [fine-leaf-3](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9), Custom Job `872159363618308096` | Training curves, best epoch 65, validation macro-F1 0.6567 |
 | W&B model artifact | `run-9gt02kv9-final_cnn_k5_alpha040.keras:v0` (Artifacts tab of selected run) | Model downloaded and compared byte-for-byte with GCS |
 | Historical Vertex evaluation | `restful-capybara-2`, Custom Job `160053236185694208` | MS3 evaluation and old temperature limitation |
+| MS4 classical baselines | [solar-star-4](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/zffp1p82) (`zffp1p82`) | Decision Tree and Random Forest, eight test metrics |
+| MS4 CNN test evaluation | [ms4-vertex-cnn-test-evaluation](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/focirm7a) (`focirm7a`) | 18 metrics, model/data checksums, retrospective logging |
 | Promoted DVC package | [vertex-fine-leaf-3.dvc](../ml/artifacts/vertex-fine-leaf-3.dvc) | Directory MD5 `001589ef36c6a35e397f2be36976e6d5.dir`; remote `gcs` |
 | Serving metadata | [metadata.json](../models/cnn/metadata.json) · [model README](../models/cnn/README.md) | CNN MD5 `40ba3cb5896549a5a9bb00688cb55be9`, T=1.0121313057324515 |
 | Historical model reliability / OOD | [MS3_MODEL_RELIABILITY.md](MS3_MODEL_RELIABILITY.md) | MSP/energy study, high FPR95; not a production detector |
@@ -48,6 +50,33 @@ The relative paths below resolve when the review branches are integrated. Until 
 | [local_cloud_comparison.json](../ml/results/ms4/vertex-fine-leaf-3/local_cloud_comparison.json) | Eight samples, maximum returned confidence difference 0.0 |
 | [cloud_gemini_logging.json](../ml/results/ms4/vertex-fine-leaf-3/cloud_gemini_logging.json) | Candidate embedding and generation success |
 | [testing_verification.json](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json) | Historical Nov 28 local run: backend 96 passed / 95.80%, ML 41 / 52.39%, frontend 36 / 97.41% lines; superseding ML results are in PR #19 |
+
+## MS4 — model comparison and experiment tracking evidence
+
+### W&B screenshots
+
+| Evidence | What it verifies |
+|---|---|
+| [All W&B runs](ms4/wandb-all-runs.png) | Five experiment records |
+| [Baseline summary](ms4/wandb-baseline-summary.png) | Six config parameters and eight metrics |
+| [Decision Tree charts](ms4/wandb-decision-tree.png) | Four test metrics |
+| [Random Forest charts](ms4/wandb-random-forest.png) | Four test metrics |
+| [CNN evaluation overview](ms4/wandb-cnn-test-overview.png) | Finished status and retrospective logging |
+| [CNN evaluation summary](ms4/wandb-cnn-test-summary.png) | Fifteen config parameters and eighteen metrics |
+
+### Comparison and verification artifacts
+
+| File | Evidence |
+|---|---|
+| [Model comparison PNG](../ml/results/ms4/baseline-comparison/model_comparison.png) | Three models and four comparable metrics |
+| [Model comparison JSON](../ml/results/ms4/baseline-comparison/model_comparison.json) | Full-precision test results |
+| [Baseline rerun JSON](../ml/modeling/baseline_results_ms4_wandb.json) | W&B-enabled baseline results |
+| [Reproducibility comparison](../ml/results/ms4/baseline-comparison/reproducibility_comparison.json) | Eight metric differences, maximum 0.0913 pp |
+| [W&B run verification](../ml/results/ms4/baseline-comparison/wandb_run_verification.json) | Two new finished runs and their configurations/metrics |
+| [Model/data verification](../ml/results/ms4/baseline-comparison/model_data_verification.json) | CNN artifact and test dataset checksum checks |
+
+These artifacts supplement the historical Vertex training and
+evaluation records. The comparison was completed after deployment.
 
 ## Live application / monitoring
 

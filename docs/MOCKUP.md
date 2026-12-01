@@ -1,5 +1,7 @@
 # ConverterIQ — application mock-up
 
+> **Historical Milestone 2 design.** The wireframes, example values and planned features below describe the original prototype, not the current MS4 implementation. For the current architecture, model and verified functionality, see [DESIGN.md](DESIGN.md), [TESTING.md](TESTING.md) and [the project README](../README.md).
+
 Target user: a field or plant engineer who has a recorded three-phase current
 episode from a grid-connected converter and needs to know *whether* something is
 wrong, *what*, and *what to check first*. One screen for input, one for the
@@ -7,7 +9,7 @@ answer, nothing to configure.
 
 The wireframes below describe the three screens of the app. The working
 skeleton that implements them lives in `frontend/` (React + Vite) and talks to
-`backend/` (FastAPI). A screen recording of the real app is at
+`backend/` (FastAPI). A historical Milestone 2 screen recording is at
 https://share.vidyard.com/watch/jap2f6QwoaGXpmzMzUASwt.
 
 ## User flow
@@ -114,7 +116,9 @@ History is kept in browser memory for the session (persistent storage is a
 Milestone 4 item). "How it works" is a four-step explainer: parse → features →
 classify → explain.
 
-## What is implemented now vs. planned
+## Implementation status as of Milestone 2
+
+The following table preserves the original Milestone 2 implementation status and roadmap. Planned features are not claims of completed MS4 functionality.
 
 | Element | Milestone 2 | Later |
 |---|---|---|
