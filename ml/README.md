@@ -16,9 +16,10 @@ ml/data/id_mea_2.json          src/preprocess.py                 modeling/train_
 |---|---|---|
 | `src/` | Stage 1: ingestion and preprocessing. Reproduces the notebook's split exactly | this file, section "Preprocessing" |
 | `modeling/` | Stage 2: classical baselines, the frozen final CNN, and an inference script that turns one waveform into structured output for the backend and the LLM layer | [`modeling/README.md`](modeling/README.md) |
-| `notebooks/` | Exploration record: EDA, the split design, the two-stage CNN search | the notebooks themselves |
-| `experiments/` | `notebook_results.md` (every candidate from the search) and run logs | — |
+| `experiments/` | Historical experiment results (including EDA and candidate selection) and run logs | [`notebook_results.md`](experiments/notebook_results.md) |
 | `data/` | Raw JSON (git-ignored), processed arrays (git-ignored), trained model + channel scale (committed) | — |
+
+The original exploratory notebooks were removed in MS4 after conversion to reproducible Python scripts. The historical results remain in the experiment record.
 
 ## Dataset
 
@@ -48,7 +49,7 @@ Verified against the notebook: identical row counts and channel scale.
 
 ## Models, hyperparameters and results
 
-Documented in [`modeling/README.md`](modeling/README.md). Summary (held-out test, opened once):
+Documented in [`modeling/README.md`](modeling/README.md). Historical model-selection summary (held-out test, opened once; not the MS4 Vertex CNN evaluation):
 
 | Model | Accuracy | Balanced acc. | Macro-F1 | Weighted-F1 |
 |---|---:|---:|---:|---:|
@@ -80,7 +81,7 @@ unit is the saved model plus its scaler:
 | Channel scale | `ml/data/processed/channel_scale.npy` (committed) | `src/preprocess.py`, re-saved by training |
 | Inference wrapper | `modeling/inference.py` | loads both, returns structured JSON for one cycle |
 
-- **Milestone 2 (now):** the live backend uses the rule-based stand-in in `backend/app/model.py`
+- **Milestone 2 (historical):** the live backend uses the rule-based stand-in in `backend/app/model.py`
   (`rules-v0`). The trained CNN exists, is committed, and can be exercised with
   `docker compose run --rm ml-infer ...`, but it is not yet behind the API.
 - **Milestone 3:** `backend/app/model.py` loads the committed `.keras` and `channel_scale.npy`
@@ -88,6 +89,8 @@ unit is the saved model plus its scaler:
   codes are mapped onto the 8 product labels. No training code or raw data enters the backend
   image; `ml-train` is only ever run by hand to produce a new artifact, which is then committed
   and picked up by the next backend build.
+
+For the MS4 serving configuration, use the recalibrated Vertex-trained CNN in `models/cnn/` (see the [model provenance and serving files](../models/cnn/README.md) and [deployment guide](../mlops/README_DEPLOY.md)). The training commands below are offline workflows, not deployment steps.
 
 ## Run it
 
@@ -97,6 +100,7 @@ Raw JSON at `ml/data/id_mea_2.json` (git-ignored). From the repo root:
 docker compose run --build --rm ml-preprocess          # stage 1, ~2 min -> data/processed/
 docker compose run --build --rm ml-baselines           # decision tree + random forest -> modeling/baseline_results.json
 docker compose run --build --rm ml-train               # retrain only when you want a new artifact (~1 h CPU); not part of deployment
+docker compose run --build --rm ml-evaluate            # test metrics (raw + T=1.1395) -> data/processed/test_metrics.json
 docker compose run --build --rm ml-infer --input data/examples/one_cycle.json --output data/examples/one_cycle_out.json
 ```
 
@@ -110,7 +114,7 @@ Without Docker (needs `uv`), from `ml/`: `uv sync`, then `uv run python -m src.p
 - `data/processed/final_cnn_k5_alpha040.keras`: the trained model used by `inference.py`.
 - `experiments/notebook_results.md`: all search candidates and failure modes.
 
-## Next iteration
+## Historical next-iteration plan
 
 1. Confused fault families (16-19, 32-38): inspect whether separable in a 20-sample window; merge into product-level labels if not.
 2. Calibrate confidences (temperature scaling on validation); the UI displays them.

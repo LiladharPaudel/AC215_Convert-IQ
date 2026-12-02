@@ -290,3 +290,13 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .ask input { flex: 1; font: inherit; padding: 7px 11px; border: 1px solid var(--mist-300); border-radius: var(--r-sm); background: var(--white); }
 .ask input:focus { outline: 2px solid var(--teal-500); outline-offset: -1px; border-color: transparent; }
 .assistant .footnote { padding: 10px 0 0; }
+
+
+/* ---------- MS4: fallback notice + state polish ---------- */
+.backend-notice { margin: 12px 28px 0; padding: 10px 14px; border-radius: var(--r-md, 10px); background: #fff4e5; border: 1px solid #e0a84a; color: #7a4a06; font-size: 13.5px; line-height: 1.45; }
+.backend-notice code { font-family: var(--font-num, ui-monospace, monospace); font-size: 12px; background: rgba(255,255,255,.6); padding: 1px 5px; border-radius: 4px; }
+.results > div > .backend-notice { margin: 0 0 16px; }
+.dropzone.busy { opacity: .85; pointer-events: none; }
+.dropzone .error { margin-top: 12px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--ink-400, #6b7a89); border: 1px dashed var(--mist-300, #d9e2ec); border-radius: var(--r-md, 10px); }
+@media (max-width: 900px) { .backend-notice { margin: 12px 16px 0; } }

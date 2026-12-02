@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    uses: ./.github/workflows/ci-backend.yml
+
+  ml:
+    uses: ./.github/workflows/ci-ml.yml
+
+  frontend:
+    uses: ./.github/workflows/ci-frontend.yml
+
+  build:
+    uses: ./.github/workflows/ci-build.yml
+
+  e2e:
+    uses: ./.github/workflows/ci-e2e.yml
+    needs: [frontend]

@@ -1,0 +1,24 @@
+{
+  "model_md5": "40ba3cb5896549a5a9bb00688cb55be9",
+  "model_sha256": "186b6ed7f51696824437d01a2b8121e69b9b6eb6f5a2ca6c8dbceb8bc0c217d6",
+  "wandb_and_gcs_model_match": true,
+  "source_training_run": "9gt02kv9",
+  "evaluation_run": "focirm7a",
+  "dataset": {
+    "X_test.npy": {
+      "sha256": "fc831cc6434b52ad2c3b2fb07ed13fdcbc3a39c4b98e52bccb0f56ce22ffd2e7",
+      "identical": true
+    },
+    "y_test.npy": {
+      "sha256": "3222caa0527127802f0a49658fee7f1816c3eb45ec2f49e1fe27914f626a687a",
+      "identical": true
+    }
+  },
+  "exported_labels_sha256": "3222caa0527127802f0a49658fee7f1816c3eb45ec2f49e1fe27914f626a687a",
+  "test_logits_sha256": "36d62a31066930fd36b93e1cc95c3c3a440bda0fb85351bd2b0b0fd23a13ce81",
+  "limitations": [
+    "Original logits manifest did not record model checksum.",
+    "CNN evaluation metrics were logged retrospectively.",
+    "Three-model comparison was completed after deployment."
+  ]
+}

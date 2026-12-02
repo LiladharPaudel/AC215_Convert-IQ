@@ -7,6 +7,15 @@ const DESCRIPTIONS = {
   'Harmonic distortion': 'Waveform shape corrupted; fundamental still present.',
   'DC offset / bus abnormality': 'Current carries a DC component, pointing at the bus.',
   'Overcurrent / short circuit': 'Peak current far above rating.',
+  // CNN backend: eight product categories (ml/modeling/fault_mapping.json)
+  'Healthy / Normal Operation': 'Balanced three-phase current, fundamental intact.',
+  'AC Grid Short Circuit': 'Short circuit on the AC grid side; current surges well above rating.',
+  'Grid Phase Disconnection': 'One or more grid phases lost; the remaining phases carry the load.',
+  'Grid Disturbance': 'Grid voltage, frequency, phase or impedance outside normal conditions.',
+  'Harmonic Distortion': 'Waveform shape corrupted; fundamental still present.',
+  'DC Bus Voltage Abnormality': 'DC-link voltage out of range, distorting the converter output.',
+  'DC Bus Short Circuit': 'Short circuit on the DC link; converter output collapses or spikes.',
+  'IGBT / Driver Fault': 'A switching device or its gate driver misbehaves, distorting one or more phases.',
 }
 
 export default function DiagnosisPanel({ result, onReset }) {

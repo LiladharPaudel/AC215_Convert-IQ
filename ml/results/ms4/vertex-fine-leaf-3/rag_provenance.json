@@ -1,0 +1,24 @@
+{
+  "recovery_date": "2026-11-28",
+  "source_revision": "converter-iq-api-00002-6bh",
+  "source_image_tag": "cnn-175feec",
+  "source_image_digest": "sha256:e84c6f3f0c700f0fdd2597159d8302f8ec3698040b0e4dcb2165b2d5db6cd267",
+  "source_git_commit": "175feec",
+  "source_built_at": "2026-11-11T03:10:33Z",
+  "embedding_model": "gemini-embedding-001",
+  "embedding_model_evidence": "Recovered historical embedding logs",
+  "embedding_dim": 768,
+  "chunking_method": "recursive-split",
+  "chunks": 21,
+  "source_documents": {
+    "README.md": 3,
+    "sample_fault_primer.txt": 18
+  },
+  "embeddings_md5": "676eb4837f9fce3a26d8366ee37f1ba2",
+  "embeddings_sha256": "8f69abd941de5be3f127a65a7a11120a039fe824ca3be158af8ca6a7ccd0431e",
+  "matches_original_build_info": true,
+  "source_documents_unchanged": true,
+  "regenerated_embeddings": false,
+  "new_cloud_runtime_verified": true,
+  "deployment_evidence": "deployment_verification.json"
+}

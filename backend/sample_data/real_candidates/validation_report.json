@@ -1,0 +1,119 @@
+{
+  "source_manifest": "/Users/wenwenyi/Library/CloudStorage/OneDrive-Personal/Online _learning/Harvard/2026/E115/Converteriq/data/split_manifest.csv",
+  "source_json": "/Users/wenwenyi/Library/CloudStorage/OneDrive-Personal/Online _learning/Harvard/2026/E115/Converteriq/data/id_mea_2.json",
+  "selection": "original test blocks only; physical labels preserved; no resplitting",
+  "records_in_manifest": 386705,
+  "samples": {
+    "healthy": {
+      "file": "episode_healthy.json",
+      "block_id": 75,
+      "split": "test",
+      "row_id_first": 1686,
+      "row_id_last": 1705,
+      "records": 20,
+      "original_id_error_counts": {
+        "0": 20
+      },
+      "time_start": 1778623338.8716397,
+      "time_end": 1778623357.867645
+    },
+    "ac_grid_short_circuit": {
+      "file": "episode_ac_grid_short_circuit.json",
+      "block_id": 6007,
+      "split": "test",
+      "row_id_first": 138136,
+      "row_id_last": 138165,
+      "records": 30,
+      "original_id_error_counts": {
+        "0": 19,
+        "1": 11
+      },
+      "time_start": 1778770941.877378,
+      "time_end": 1778770970.8770683
+    },
+    "grid_phase_disconnection": {
+      "file": "episode_grid_phase_disconnection.json",
+      "block_id": 16003,
+      "split": "test",
+      "row_id_first": 368136,
+      "row_id_last": 368164,
+      "records": 29,
+      "original_id_error_counts": {
+        "0": 18,
+        "13": 11
+      },
+      "time_start": 1779000972.0070953,
+      "time_end": 1779001000.0035372
+    },
+    "grid_disturbance": {
+      "file": "episode_grid_disturbance.json",
+      "block_id": 6957,
+      "split": "test",
+      "row_id_first": 160055,
+      "row_id_last": 160083,
+      "records": 29,
+      "original_id_error_counts": {
+        "0": 18,
+        "20": 11
+      },
+      "time_start": 1778792860.8818936,
+      "time_end": 1778792888.8801572
+    },
+    "harmonic_distortion": {
+      "file": "episode_harmonic_distortion.json",
+      "block_id": 3327,
+      "split": "test",
+      "row_id_first": 76458,
+      "row_id_last": 76486,
+      "records": 29,
+      "original_id_error_counts": {
+        "0": 18,
+        "32": 11
+      },
+      "time_start": 1778698110.9126573,
+      "time_end": 1778698138.9106693
+    },
+    "dc_bus_voltage_abnormality": {
+      "file": "episode_dc_bus_voltage_abnormality.json",
+      "block_id": 3705,
+      "split": "test",
+      "row_id_first": 85128,
+      "row_id_last": 85155,
+      "records": 28,
+      "original_id_error_counts": {
+        "0": 17,
+        "39": 11
+      },
+      "time_start": 1778706780.9176748,
+      "time_end": 1778706807.9146066
+    },
+    "dc_bus_short_circuit": {
+      "file": "episode_dc_bus_short_circuit.json",
+      "block_id": 12786,
+      "split": "test",
+      "row_id_first": 294063,
+      "row_id_last": 294088,
+      "records": 26,
+      "original_id_error_counts": {
+        "0": 15,
+        "42": 11
+      },
+      "time_start": 1778926898.9601674,
+      "time_end": 1778926923.9608338
+    },
+    "igbt_driver_fault": {
+      "file": "episode_igbt_driver_fault.json",
+      "block_id": 4056,
+      "split": "test",
+      "row_id_first": 93136,
+      "row_id_last": 93164,
+      "records": 29,
+      "original_id_error_counts": {
+        "0": 18,
+        "46": 11
+      },
+      "time_start": 1778714788.921396,
+      "time_end": 1778714816.9235933
+    }
+  }
+}

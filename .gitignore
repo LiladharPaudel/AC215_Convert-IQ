@@ -23,3 +23,11 @@ ml/data/processed/*.keras
 ml/data/processed/logs/
 ml/data/examples/
 !ml/data/processed/test_metrics.json
+
+# test coverage output
+.coverage
+htmlcov/
+coverage.xml
+
+# Local W&B experiment logs
+/wandb/

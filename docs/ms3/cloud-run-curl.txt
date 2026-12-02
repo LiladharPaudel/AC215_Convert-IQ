@@ -1,0 +1,86 @@
+$ curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health
+{
+    "status": "ok",
+    "model_version": "cnn-k5-a040-T1.14-582389c0",
+    "model_backend": "cnn"
+}
+
+$ curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/model
+{
+    "version": "cnn-k5-a040-T1.14-582389c0",
+    "kind": "1-D CNN, temperature-calibrated, 48 faults -> 8 product categories",
+    "input_shape": [
+        20,
+        3
+    ],
+    "classes": [
+        "Healthy / Normal Operation",
+        "AC Grid Short Circuit",
+        "Grid Phase Disconnection",
+        "Grid Disturbance",
+        "Harmonic Distortion",
+        "DC Bus Voltage Abnormality",
+        "DC Bus Short Circuit",
+        "IGBT / Driver Fault"
+    ],
+    "note": "Calibrated with temperature T=1.1395 (fit on validation). Category probabilities are sums of calibrated 48-way probabilities; the 8-way calibration itself has not been evaluated separately.",
+    "backend": "cnn",
+    "taxonomy": "converteriq_product_8_including_healthy"
+}
+
+$ curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status
+{
+    "available": true,
+    "collection": "converter-faults-recursive-split",
+    "chunks": 21,
+    "reason": null
+}
+
+$ curl -s -X POST -F file=@backend/sample_data/episode_phase_c_open.json https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/predict   # waveform/cycles omitted below
+x-request-id: f2ed8768ae044e18
+{
+  "episode": {
+    "filename": "episode_phase_c_open.json",
+    "n_cycles": 40,
+    "samples_per_phase": 20,
+    "phases": 3,
+    "sample_rate_hz": 1000,
+    "source": "file"
+  },
+  "verdict": {
+    "label": "Grid Phase Disconnection",
+    "healthy": false,
+    "confidence": 1.0,
+    "alternatives": [
+      {
+        "label": "Grid Disturbance",
+        "probability": 0.0
+      },
+      {
+        "label": "AC Grid Short Circuit",
+        "probability": 0.0
+      }
+    ],
+    "first_fault_cycle": 8
+  },
+  "in_distribution": true,
+  "inference_ms": 224.41,
+  "model_version": "cnn-k5-a040-T1.14-582389c0",
+  "model_backend": "cnn",
+  "cycles_returned": 40
+}
+
+checks (expected backend: cnn)
+PASS  health returned HTTP 200
+PASS  model returned HTTP 200
+PASS  rag returned HTTP 200
+PASS  predict returned HTTP 200
+PASS  health status is ok
+PASS  health model_backend is cnn
+PASS  model card backend matches
+PASS  predict model_backend matches
+PASS  predict model_version is cnn-k5-a040-T1.14-582389c0
+PASS  verdict label is a known class: Grid Phase Disconnection
+PASS  verdict confidence is in (0, 1]
+PASS  one result per cycle (40)
+PASS  RAG index loaded (21 chunks)

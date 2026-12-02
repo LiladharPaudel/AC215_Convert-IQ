@@ -1,5 +1,7 @@
 # Experiment record — notebook `02_split_and_baseline_WY.ipynb`
 
+Historical record: the original exploratory notebook was removed from the MS4 branch after conversion to Python scripts. Its recorded results are retained here unchanged; use `ml/src/` and `ml/modeling/` for executable workflows.
+
 All numbers below are copied from the notebook outputs (validation set unless stated).
 Selection metric: macro-F1. Seed 42 throughout.
 

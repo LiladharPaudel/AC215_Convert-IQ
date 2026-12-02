@@ -10,9 +10,14 @@ Output: outputs/chunks-<method>.jsonl, one JSON object per chunk.
 import json
 import re
 import uuid
+
 import numpy as np
-from langchain_text_splitters import CharacterTextSplitter, RecursiveCharacterTextSplitter
-from .config import OUTPUT_DIR, CHUNK_METHODS
+from langchain_text_splitters import (
+    CharacterTextSplitter,
+    RecursiveCharacterTextSplitter,
+)
+
+from .config import CHUNK_METHODS, OUTPUT_DIR
 from .loaders import load_documents
 from .logger import get_logger
 

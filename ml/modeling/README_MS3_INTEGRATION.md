@@ -7,7 +7,7 @@
 - Aggregates all **48 calibrated class probabilities** into **8 product-category probabilities**, not just the top-1 fault code.
 - No model retraining. The final Dense(48, softmax) layer is reconstructed as an equivalent linear Dense(48) head with copied weights to recover original logits.
 - `low_confidence` (0.60) and `close_top_classes` (0.10) are preserved for compatibility but **not revalidated after calibration**. Do not interpret these as validated alarm thresholds or deploy OOD alerts from them.
-- Product mapping is an **application taxonomy** grounded in the supplied original fault-description table, NOT the paper's UMAP hybrid clusters. Fault ID 12 is included in the broader Grid Disturbance group by design. The `0..47` model output index to original `id_error` mapping should be checked against MS2 labeling code before production use.
+- Product mapping is an **application taxonomy** grounded in the supplied original fault-description table, NOT the paper's UMAP hybrid clusters. Fault ID 12 is included in the broader Grid Disturbance group by design. The `0..47` model output index to original `id_error` mapping has been checked: `ml/src/preprocess.py` trains with `y = id_error` and sparse categorical loss, so output column *i* is `id_error` *i*, and `backend/tests/test_serving.py::test_real_cnn_artifact` exercises the mapping on the committed model.
 
 ## Copy these files into `ml/modeling/`
 

@@ -3,6 +3,7 @@ import UploadZone from './components/UploadZone.jsx'
 import Results from './components/Results.jsx'
 import History from './components/History.jsx'
 import About from './components/About.jsx'
+import BackendNotice from './components/BackendNotice.jsx'
 import { getHealth, getModel, predictFile, predictImage } from './api.js'
 
 const TABS = [
@@ -68,9 +69,11 @@ export default function App() {
         </nav>
         <div className="status">
           <span className={`dot ${health?.status === 'ok' ? 'ok' : health ? 'down' : ''}`} />
-          {health?.status === 'ok' ? `API online · ${health.model_version}` : health ? 'API offline' : 'Connecting…'}
+          {health?.status === 'ok' ? `API online · ${health.model_version}${health.model_backend ? ` · ${health.model_backend}` : ''}` : health ? 'API offline' : 'Connecting…'}
         </div>
       </header>
+
+      <BackendNotice backend={health?.model_backend} version={health?.model_version} />
 
       <main className="main">
         {tab === 'diagnose' && (result
