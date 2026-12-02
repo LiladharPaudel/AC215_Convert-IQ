@@ -8,9 +8,7 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> Milestone 3. The backend on Cloud Run serves the calibrated 1-D CNN (`MODEL_BACKEND=cnn`) as 8 product
-> categories, and the web UI shows those categories with real Zenodo sample episodes. The rule-based model
-> remains the local `docker compose` default and the fallback if the CNN cannot load.
+> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). Merge PRs #18, #19 and #17 (including notebook cleanup) before treating these instructions as the integrated submission.
 
 ```
 AC215_Convert-IQ/
@@ -31,24 +29,87 @@ AC215_Convert-IQ/
 ├── ml/                 data pipeline + 1D-CNN training container (see ml/README.md)
 │   ├── src/            preprocess.py (stage 1: ingestion + split)
 │   ├── modeling/       train_baselines.py, train_final_cnn.py, inference.py, results JSON (stage 2)
-│   ├── notebooks/      EDA and modelling notebooks (exploration record)
 │   ├── experiments/    experiment records and scripted run outputs
 │   └── Dockerfile, pyproject.toml
-├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence (evidence/), Milestone 3 evidence (ms3/)
+├── docs/               mock-up (MOCKUP.md), Milestone 2 evidence (evidence/), Milestone 3/4 evidence (ms3/, ms4/)
 ├── mlops/              Cloud Run deployment: deploy script, Dockerfile.cloudrun, cloudbuild.yaml (see mlops/README_DEPLOY.md)
 ├── docker-compose.yml  api + web + chromadb, plus one-off jobs rag-index, ml-preprocess, ml-baselines, ml-train, ml-evaluate, ml-infer
 ├── extract_real_samples.py  selects the real Zenodo sample episodes from the held-out test split
-└── pyproject.toml      root uv environment for the notebooks only
+└── pyproject.toml      root development environment (not required for containerized serving)
 ```
 
 Mapping to the course template: `backend/`, `frontend/` and `ml/` are the
-per-container `src/*` folders; `ml/notebooks/` is `notebooks/`; `docs/` holds
-`reports/` and the mock-up.
+per-container `src/*` folders; `docs/` holds `reports/` and the mock-up.
+The obsolete notebooks are removed as part of PR #17; historical results are retained.
+The executable ML workflow uses Python scripts under `ml/src/` and
+`ml/modeling/`; historical experiment results remain under `ml/experiments/`.
 
+
+## Milestone 4: architecture, CI, and evidence
+
+**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)) and Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)) were merged in the A/B baseline. The model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are to be integrated in that order, with notebook cleanup included in PR #17. Cloud Run deployment is verified; final integrated CI is a separate submission check.
+
+**Architecture:** React/Vite frontend (5173) → Nginx `/api` proxy → FastAPI (8000) → calibrated CNN, with separate local ChromaDB (8001) and optional Vertex AI RAG. Cloud Run hosts the backend with an embedded Chroma index. The UI displays an amber rules-backend notice and keeps History in memory only. Photo ingestion is not implemented (HTTP 501). See [DESIGN.md](docs/DESIGN.md).
+
+**Model lifecycle:** Vertex Job `872159363618308096`, W&B `fine-leaf-3` (run `9gt02kv9`), best epoch 65, new validation-fitted temperature `1.0121313057324515`. W&B and GCS model bytes match; the three serving files are versioned together by [DVC pointer](ml/artifacts/vertex-fine-leaf-3.dvc) and verified against [metadata](models/cnn/metadata.json). The prior `dvc.lock` remains the historical training record. New temperature scaling slightly improves validation NLL but not held-out test NLL/ECE versus T=1. See [temperature comparison](ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json).
+
+**Deployment:** Cloud Run revision `converter-iq-api-00003-fah` received 100% traffic after candidate validation. The image source commit is `e5f2014`; later test/evidence commit `a2a226b` does not change application runtime. Production live tests: 12/12 passed; eight real episodes match local results on episode and cycle labels, fault IDs and returned episode confidence. The recovered 21-chunk RAG index is compatible with `gemini-embedding-001` (768 dimensions); candidate embedding and generation succeeded with structured logs. See [deployment evidence](ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json).
+
+**CI and testing:** five reusable workflows, eight expanded jobs, independent `ml`, `api` and `web` image builds. Measured coverage: backend 95.80% with TensorFlow (94.91% in lightweight CI), ML modeling 68.73% with PR #19, frontend lines 97.41%. See [manual testing guide](docs/TESTING.md), [all evidence links](docs/PROJECT_LINKS.md) and the [historical Section B frontend-to-API demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3).
+
+### MS4 model comparison and experiment tracking
+
+The Vertex AI-trained CNN and classical baselines were compared on
+57,639 held-out samples using the original 48-class classification task.
+The corresponding test feature and label files were verified to be
+byte-identical using SHA-256.
+
+| Model | Accuracy | Balanced Accuracy | Macro-F1 | Weighted-F1 |
+|---|---:|---:|---:|---:|
+| Decision Tree | 86.11% | 64.00% | 64.05% | 85.97% |
+| Random Forest | **88.41%** | 62.28% | 63.44% | **86.86%** |
+| Vertex 1D-CNN | 79.64% | **73.52%** | **65.57%** | 82.73% |
+
+![MS4 model comparison](ml/results/ms4/baseline-comparison/model_comparison.png)
+
+Random Forest achieves the highest overall accuracy and weighted F1, while the Vertex 1D-CNN achieves the highest balanced accuracy and macro-F1. Relative to Random Forest, the CNN improves balanced accuracy by 11.25 percentage points and macro-F1 by 2.13 percentage points, at the cost of lower overall accuracy and weighted F1.
+
+These results support retaining the CNN for imbalanced fault classification, where performance across classes matters. Performance on specific critical fault classes requires further per-class evaluation.
+
+**Baseline reproducibility:** The Decision Tree and Random Forest
+experiments were rerun with W&B tracking enabled. All eight metrics
+differed from the original results by less than 0.1 percentage points;
+the maximum absolute difference was 0.0913 percentage points.
+This demonstrates close metric-level agreement, not exact numerical
+reproducibility.
+
+**W&B experiment records:**
+
+- [Classical baselines — solar-star-4](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/zffp1p82)
+  (`zffp1p82`): two trained models and eight test metrics.
+- [MS4 CNN test evaluation](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/focirm7a)
+  (`focirm7a`): 18 raw/calibrated test metrics and model/data checksums.
+- [Source CNN training — fine-leaf-3](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9)
+  (`9gt02kv9`): the selected Vertex training artifact.
+
+The CNN evaluation run retrospectively records existing test results
+from saved logits. No additional CNN training or inference was
+performed during logging.
+
+**Evidence:**
+[Baseline W&B summary](docs/ms4/wandb-baseline-summary.png) ·
+[CNN evaluation summary](docs/ms4/wandb-cnn-test-summary.png) ·
+[All five W&B runs](docs/ms4/wandb-all-runs.png) ·
+[Comparison JSON](ml/results/ms4/baseline-comparison/model_comparison.json) ·
+[Reproducibility verification](ml/results/ms4/baseline-comparison/reproducibility_comparison.json) ·
+[W&B verification](ml/results/ms4/baseline-comparison/wandb_run_verification.json) ·
+[Model/data checksum verification](ml/results/ms4/baseline-comparison/model_data_verification.json).
+
+**Limitations:** The final three-model comparison was completed after deployment and was not an automated pre-deployment quality gate. The original logits export manifest recorded the model path but not its checksum at export time. Subsequent verification established that the current model file matches the W&B training artifact and recorded deployment model identity.
 
 ## Changes since Milestone 2
 
-Everything below is new or changed on the `milestone3` branch relative to the graded `milestone2` commit.
+Historical MS3 record: the following table describes changes on `milestone3` relative to the graded `milestone2` commit, not the current MS4 deployment. See the MS4 section above for superseding details.
 Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pending** = not yet started.
 
 | Area | Change | Where | Status |
@@ -80,141 +141,157 @@ Status: **done** = merged on `milestone3`; **in PR** = open pull request; **pend
 
 ## Run it locally
 
-Backend (Python 3.11+):
-
-```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload --port 8000
-```
-Once the backend is running, open the interactive FastAPI docs: 👉 http://127.0.0.1:8000/docs
-
-Frontend (Node 20+):
-
-```bash
-cd frontend
-npm install
-npm run dev          # http://localhost:5173, proxies /api -> :8000
-```
-
-To run the UI against the deployed CNN instead of a local backend (Git Bash):
-
-```bash
-VITE_API_BASE=https://converter-iq-api-2ceexqz75q-uc.a.run.app npm run dev
-```
+For the integrated MS4 submission, Docker Compose is the recommended path. A native backend environment without TensorFlow is suitable for lightweight tests, not a guarantee of CNN serving. See [TESTING.md](docs/TESTING.md) for native test setup and [deployment instructions](mlops/README_DEPLOY.md) for cloud setup.
 
 ## Run with Docker:
-Make sure Docker Desktop is running, then start the full stack.
 
-To run the full system (frontend, backend, ChromaDB, and optional assistant) using Docker:
-
-```bash
-cd AC215_Convert-IQ
-cp .env.example .env        # set GCP_PROJECT; only needed for the assistant
-
-# optional (assistant only):
-# place a Vertex AI service-account key at secrets/llm-service-account.json
-
-docker compose up --build   # starts all services:
-                            # - Frontend on :5173 (http://localhost:5173)
-                            # - Backend API on :8000 (http://localhost:8000/docs)
-                            # - ChromaDB on :8001 # local vector database (no browser UI)
-
-
-docker compose run --build --rm rag-index   # one-off job to build the knowledge base
-                                            # (requires Vertex AI credentials)
-```
-
-## One command
-
-**Prerequisites** (once): Docker Desktop installed and running, then clone the repo and check out the branch:
+Prerequisites: Git, Docker Engine/Desktop with Compose v2, and sufficient disk space for the TensorFlow image. Start Docker before running these commands. After the MS4 review branches are integrated:
 
 ```bash
 git clone https://github.com/LiladharPaudel/AC215_Convert-IQ.git
 cd AC215_Convert-IQ
-git checkout milestone3
+git checkout milestone4
+# Linux AMD64 / Intel Mac
+docker compose up -d --build
 ```
 
-Optional, only if you want the full pipeline rather than just the app: a Vertex AI service-account key at
-`secrets/llm-service-account.json` with `GCP_PROJECT` set in `.env` (for the RAG stages), and the raw dataset
-`id_mea_2.json` at `ml/data/` (for the ML stages).
-
-**Run everything:**
+Apple Silicon (use this **instead** of the preceding Compose command):
 
 ```bash
-bash run_pipeline.sh
+docker compose -f docker-compose.yml -f docker-compose.amd64.yml up -d --build
 ```
 
-That single command starts the app (api, web, chromadb), builds the RAG knowledge base and writes the
-end-to-end example, preprocesses the dataset, trains the baselines, and runs one sample cycle through the
-saved CNN. Stages whose inputs are missing are skipped with a warning, so a fresh clone with no credentials
-still brings up the app at http://localhost:5173. Training the CNN is opt-in because the trained artifact
-is already committed and deployment never retrains.
+Open http://localhost:5173 (UI), http://localhost:8000/docs (API). ChromaDB is on host port 8001. Verify the model before trying a sample:
 
-Flags: `--train` (retrain the CNN, ~1 h CPU) · `--skip-rag` · `--skip-ml` · `--down` (stop the app afterwards).
+```bash
+curl -fsS http://localhost:8000/api/health
+```
 
-The assistant panel in the UI hides itself until the knowledge base is built,
-so the app works without GCP credentials.
+Expected: `status=ok`, `model_backend=cnn`, `model_version=cnn-k5-a040-T1.01-40ba3cb5`. No `.env`, DVC download or GCP credentials are required for fault prediction. Select a Healthy or Fault sample in the UI, or upload a file from `backend/sample_data/real_candidates/`. If `model_backend=rules`, investigate the startup logs rather than treating the prediction as CNN output.
 
-Then click one of the sample episodes on the right of the upload page, or drop a file from
-`backend/sample_data/real_candidates/` onto the upload area. The local stack serves the rules backend (its image
-has no TensorFlow); to see the CNN locally, point the UI at Cloud Run with `VITE_API_BASE` as shown under
-"Run it locally".
+The optional assistant needs a configured Vertex AI account and indexed corpus. Follow the deployment guide to configure credentials securely, then run the one-off `docker compose run --build --rm rag-index` (use the same Compose files on Apple Silicon). Do not commit credentials. Stop the stack with `docker compose stop` (include the same override if used).
+
+## One command
+
+For MS4 basic prediction the Compose startup above is sufficient. `run_pipeline.sh` is the historical broader development workflow, with optional RAG/ML processing and opt-in training. It is not the Vertex promotion or deployment path. Do not retrain or overwrite model artifacts merely to start the application.
 
 ## API
 
 | Method | Path             | Body                          | Returns                                   |
 |--------|------------------|-------------------------------|-------------------------------------------|
-| GET    | `/api/health`    | –                             | `{status, model_version}`                 |
+| GET    | `/api/health`    | –                             | `{status, model_version, model_backend}`                 |
 | GET    | `/api/model`     | –                             | model card: classes, input shape, version |
 | POST   | `/api/predict`   | multipart file (.json / .csv) | episode diagnosis, see below              |
-| POST   | `/api/predict/image` | multipart image           | 501 until photo ingestion ships (M4)      |
-| GET    | `/api/rag/status` | –                            | `{available, collection, chunks}`         |
+| POST   | `/api/predict/image` | multipart image           | 501; photo ingestion not implemented      |
+| GET    | `/api/rag/status` | –                            | `{available, collection, chunks, embedding_model, reason}`         |
 | POST   | `/api/rag/explain` | JSON: verdict, episode, question | cited explanation + retrieved passages |
 
-`/api/predict` response (abridged, CNN backend, real Zenodo sample `episode_grid_phase_disconnection.json`):
+Run a current `/api/predict` example after starting the CNN service:
 
-```json
-{
-  "episode": {"filename": "episode_grid_phase_disconnection.json", "n_cycles": 29, "samples_per_phase": 20,
-              "phases": 3, "sample_rate_hz": 1000, "source": "file"},
-  "verdict": {"label": "Grid Phase Disconnection", "healthy": false, "confidence": 1.0,
-              "alternatives": [{"label": "Healthy / Normal Operation", "probability": 0.0},
-                               {"label": "Grid Disturbance", "probability": 0.0}],
-              "first_fault_cycle": 18},
-  "cycles": [{"index": 0, "rms": [4302.6, 4200.6, 4208.3], "unbalance": 0.0154, "distortion": 0.0016,
-              "label": "Healthy / Normal Operation", "confidence": 0.9958, "healthy": true, "fault_id": 0},
-             ...,
-             {"index": 18, "rms": [933.3, 1106.0, 911.5], "unbalance": 0.1244, "distortion": 0.6681,
-              "label": "Grid Phase Disconnection", "confidence": 1.0, "healthy": false, "fault_id": 13}, ...],
-  "waveform": [[...60 values...], ...],
-  "in_distribution": true,
-  "inference_ms": 93.0,
-  "model_version": "cnn-k5-a040-T1.14-582389c0",
-  "model_backend": "cnn",
-  "taxonomy": "converteriq_product_8_including_healthy"
-}
+```bash
+curl -fsS -F 'file=@backend/sample_data/real_candidates/episode_grid_phase_disconnection.json;type=application/json' \
+  http://localhost:8000/api/predict
 ```
 
-`first_fault_cycle` is 0-based: index 18 is the 19th cycle, the first of the 11 fault cycles in this episode.
+The response includes `episode`, `verdict` (label, confidence, alternatives and first fault cycle), `cycles`, `waveform`, `in_distribution`, `inference_ms`, `model_version`, `model_backend` and `taxonomy`. For MS4, require `model_version` = `cnn-k5-a040-T1.01-40ba3cb5` and `model_backend` = `cnn`. The first fault cycle is zero-based. See [API contract](docs/DESIGN.md#6-api-contract) and [live regression instructions](docs/TESTING.md#52-execute-the-live-regression-suite). Confidence and latency are measured at runtime, not copied from the historical MS3 response.
 
 ## Testing
 
-**Unit and API tests (local, no cloud access needed).** From the repo root:
+Follow [manual testing instructions](docs/TESTING.md) for all commands, dependencies, skipped tests, coverage reports and uncovered code. The following results combine the Nov 27–28 local runs with the subsequent PR #18 CI review and PR #19 ML helper tests:
+
+| Suite | Result | Coverage |
+|---|---|---|
+| Backend with TensorFlow | 96 passed, 12 live-only skipped | 95.80% (`backend/app`) |
+| Backend lightweight CI (PR #18) | 95 passed, 13 skipped | 94.91% (`backend/app`) |
+| ML (PR #19) | 50 passed | 68.73% (`ml/modeling`); `train_final_cnn.py` 62% (lightweight tests with fake TensorFlow) |
+| Frontend | 36 passed in 9 files | 97.41% statements/lines; 89.01% branches; 70.83% functions |
+| Artifact validation | 8 passed (included in Backend count) | Not counted as runtime coverage |
+| Real CNN | 1 passed (included in Backend count) | Actual Vertex weights loaded |
+| Live API | 12 passed separately in each of four environments | Integration, not unit coverage |
+| Playwright E2E | 7 cases; PR CI passed | Final integrated run to be confirmed |
+
+The 12 live-only skips require an active API and were verified separately. Lightweight CI also skips the TensorFlow-specific test. Earlier PR #17 and #18 revisions passed all 16 checks, including E2E; PR #19 reports all eight workflow jobs green. Verify the latest revisions and the final integrated `milestone4` run separately. Coverage is scoped to measured source files; the MS4 calibration script and shell build script are not included in these percentages. See [testing evidence](ml/results/ms4/vertex-fine-leaf-3/testing_verification.json).
+
+### Run the tests
+
+Run these commands from the repository root with Python 3.11, uv, Node.js 20/npm and Docker Compose available. See [TESTING.md](docs/TESTING.md) for the TensorFlow-enabled run, expected counts, coverage scope and troubleshooting.
 
 ```bash
-cd backend
-uv sync              # also installs the dev tools (pytest, httpx)
-uv run pytest -q     # expected: 21 passed, 1 skipped
+# Backend lint and lightweight tests (no running API required)
+(cd backend && uv sync --locked && uv run --locked ruff check . && \
+  uv run --locked pytest --cov=app --cov-report=term-missing \
+  --cov-report=xml --cov-fail-under=50 -rs)
+
+# ML helper tests (no real TensorFlow training)
+(cd ml && uv run --no-project --python 3.11 \
+  --with numpy --with scikit-learn --with pytest --with pytest-cov \
+  python -m pytest modeling -v --cov --cov-report=term --cov-report=xml)
+
+# Frontend lint, unit tests and build
+(cd frontend && npm ci && npm run lint && npm run test:coverage && npm run build)
 ```
 
-They cover the API endpoints (`/api/health`, `/api/predict`, the 501 from `/api/predict/image`, RAG status and errors),
-the rule-based model, the structured logs, and the CNN serving path (input layout, scaling, calibration, 48 → 8 mapping,
-batching, fallback to rules) with a stand-in network. The skipped test loads the real CNN; it runs only when TensorFlow
-is installed and the model has been pulled with `dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`.
+Start the local CNN stack using the platform-specific Compose command in [Run with Docker](#run-with-docker) and confirm API health:
 
-**Live API test (deployed service).** `bash mlops/smoke_test.sh` calls the Cloud Run service (health, model card, RAG status,
-predict) and fails on a bad response or the wrong backend; see [Deployment: Cloud Run](#deployment-cloud-run).
+```bash
+curl -fsS http://localhost:8000/api/health
+```
+
+Require `status: ok`, `model_backend: cnn` and
+`model_version: cnn-k5-a040-T1.01-40ba3cb5`
+before running live API and browser tests:
+
+```bash
+(cd backend && API_BASE_URL=http://localhost:8000 EXPECTED_MODEL_BACKEND=cnn \
+  uv run --locked pytest tests/integration/test_live_api.py -v -rs)
+
+(cd frontend && npm ci && npx playwright install chromium && \
+  BASE_URL=http://localhost:5173 npm run test:e2e)
+```
+
+Expect 12 live API tests without skips and seven browser tests. On Linux, install Chromium system dependencies with `npx playwright install --with-deps chromium` if necessary. Stop the local stack using the same Compose files used at startup.
+
+### API image smoke test
+
+After integrating the MS4 model artifacts, build the API image
+and verify that the actual CNN loads without falling back to
+the rules backend.
+
+The commands below target Linux AMD64, including when using
+Docker Desktop emulation on Apple Silicon.
+
+```bash
+docker build --platform linux/amd64 -t converteriq-api:ci -f backend/Dockerfile .
+
+docker run --rm --platform linux/amd64 -e MODEL_BACKEND=cnn converteriq-api:ci python -c "from app.serving import load_backend; b = load_backend(); assert type(b).__name__ == 'CnnBackend', b; print('api image OK:', b.version)"
+```
+
+The CNN model, scale, temperature and associated serving metadata
+must be present as documented in [TESTING.md](docs/TESTING.md).
+A successful image build alone does not establish CNN readiness.
+
+### Cloud Run smoke test (optional)
+
+To verify the existing deployed service, without redeploying:
+
+```bash
+REPORT_DIR="$(mktemp -d)"
+OUT="$REPORT_DIR/cloud-run-curl.txt" bash mlops/smoke_test.sh --backend cnn
+echo "Smoke test report: $REPORT_DIR/cloud-run-curl.txt"
+```
+
+Confirm the script targets the approved Cloud Run service before
+execution. URL discovery requires an authorized gcloud session,
+or an explicit service URL can be passed to the script. The smoke
+test also requires an available RAG index. The OUT override saves
+the report outside the repository to preserve historical MS3 evidence.
+Verify the exact model version `cnn-k5-a040-T1.01-40ba3cb5`
+in the health and prediction responses; the script checks the
+backend and version prefix, not the complete version identifier.
+This is a maintainer check and is not required for
+credential-free local testing. See
+[deployment instructions](mlops/README_DEPLOY.md) and
+[TESTING.md](docs/TESTING.md) for the full verification procedure.
 
 ## Input format
 
@@ -283,8 +360,7 @@ dvc push                       # upload new outputs after a run
 git checkout <commit> && dvc checkout
 ```
 
-The backend never trains; it loads the DVC-tracked model (`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras.dvc`
-or the same object from the bucket at startup). Retraining is `dvc repro train`, then commit `dvc.lock` and `dvc push`.
+The backend never trains or downloads model files at startup. The MS4 serving copy is baked into the image; its separate Vertex DVC package is `ml/artifacts/vertex-fine-leaf-3.dvc`. The table above describes the historical training pipeline. `dvc repro train` is not a deployment command.
 
 ## Serverless training on Vertex AI
 
@@ -321,8 +397,7 @@ training script reads and writes there unchanged; the resulting `final_cnn_k5_al
 | Tracking | W&B (`ml/modeling/wandb_tracking.py`): key fetched from Secret Manager at job start, `WANDB_PROJECT=converter-iq`, `WANDB_ENTITY=chingc28-harvard-university`, `WANDB_RUN_GROUP=vertex`. Locally: `wandb login` once; tracking is off when no key is present |
 
 Monitor: `gcloud ai custom-jobs list --region=us-central1`, `gcloud ai custom-jobs stream-logs <JOB_ID> --region=us-central1`,
-or Vertex AI → Training → Custom jobs in the console. Promote a cloud-trained model: copy it to `ml/data/processed/`,
-`dvc commit train`, `dvc push`, commit `dvc.lock`.
+or Vertex AI → Training → Custom jobs in the console. For current model promotion use a separate DVC package and verified serving copy as documented in the MS4 deployment guide; do not overwrite the historical training stage.
 
 First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described in `docs/ms3/vertex-job-9125539218792120320.yaml`.
 
@@ -333,10 +408,7 @@ First run: job `9125539218792120320`, 3 epochs, `JOB_STATE_SUCCEEDED`, described
 - **Evaluation:** Vertex Custom Job `160053236185694208`; W&B run `restful-capybara-2` (Finished). Evaluated 57,639 held-out test samples, achieving **79.64% accuracy** and **0.6557 macro-F1**. Raw and temperature-scaled test metrics were recorded in W&B. Evidence: [`wandb-evaluation.png`](docs/ms3/wandb-evaluation.png).
 - **Calibration limitation:** Temperature scaling with T = 1.1395, fitted on the earlier frozen CNN, did not improve calibration for this newly trained model. Test ECE-15 increased from 0.05379 to 0.05572, and NLL increased from 0.38231 to 0.38557. Recalibration would require fitting a new temperature on the new model's validation predictions.
 
-All three Vertex AI Custom Jobs completed successfully. The models these runs produced are not the one deployed:
-the service still serves the frozen `final_cnn_k5_alpha040.keras` pinned in `dvc.lock` with T = 1.1395. Promoting
-a retrained model means recalibrating it first, then the promote steps above.
-
+All three Vertex AI Custom Jobs completed successfully. In MS4, the reproduction run `fine-leaf-3` was selected, independently recalibrated, versioned in DVC and deployed. The earlier temperature results above are historical; see the MS4 model lifecycle and evidence for the new temperature and held-out metrics.
 
 ## ML workflow: Vertex AI Pipelines
 
@@ -392,48 +464,21 @@ jsonPayload.event="model_load" AND jsonPayload.fallback=true      # CNN failed t
 
 **Metrics and dashboard.** Three log-based metrics exist in the project: `api_request_latency_ms` (from `jsonPayload.latency_ms` on `request` events), `api_errors` (count of `severity>=ERROR`) and `predict_by_backend` (count of `predict` events labelled by `model_backend`, config `mlops/monitoring/predict_by_backend.yaml`). The Cloud Monitoring dashboard **ConverterIQ API** (definition `docs/ms3/monitoring-dashboard.json`) shows requests per minute by response-code class, request latency p50/p95, the `api_errors` metric, container instance count (scale-to-zero is visible between bursts), a live panel of `predict` events, and predictions by model backend. `bash mlops/setup_monitoring.sh` creates or updates the `predict_by_backend` metric and the dashboard; it is safe to re-run.
 
-**Detecting a silent CNN fallback.** If the CNN cannot load on a container, the service keeps answering `200 OK` from the rule-based model, so request and error metrics look normal. The "Predictions by model backend" panel shows it: normally every bar is `cnn`, and any `rules` bar means a fallback. The cause is in the startup log: `jsonPayload.event="model_load" AND jsonPayload.fallback=true` (severity WARNING, with the error). Screenshot: `docs/ms3/monitoring-dashboard.png`; a sample of the structured events as returned by `gcloud logging read` is in `docs/ms3/cloud-logging-predict-events.json`. Observed on the deployed service: p50 ≈ 100 ms, p95 ≈ 350 ms per `/api/predict` call including a cold container.
+**Detecting a silent CNN fallback.** If the CNN cannot load on a container, the service keeps answering `200 OK` from the rule-based model, so request and error metrics look normal. The "Predictions by model backend" panel shows it: normally every bar is `cnn`, and any `rules` bar means a fallback. The cause is in the startup log: `jsonPayload.event="model_load" AND jsonPayload.fallback=true` (severity WARNING, with the error). Screenshot: `docs/ms3/monitoring-dashboard.png`; a sample of the structured events as returned by `gcloud logging read` is in `docs/ms3/cloud-logging-predict-events.json`. Historical MS3 observation on the earlier deployed service: p50 ≈ 100 ms, p95 ≈ 350 ms per `/api/predict` call including a cold container.
 
 Locally: `docker compose logs -f api | grep '"event": "predict"'`.
 
 ## Deployment: Cloud Run
 
-The backend deploys to Cloud Run as service `converter-iq-api` in `us-central1`. Image:
-`us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend`. All deployment files live in
-`mlops/`; the local `docker compose` stack is unchanged. Full details: [`mlops/README_DEPLOY.md`](mlops/README_DEPLOY.md).
+The backend is deployed as `converter-iq-api` in `us-central1`. As verified November 28, revision `converter-iq-api-00003-fah` receives 100% of production traffic. The frontend still runs locally; Cloud Run is the API deployment.
 
-**Live service** (public): health check https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health · interactive API docs https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs
+- [Live API docs](https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs)
+- [Health](https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health) and [RAG status](https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status)
+- [Full MS4 build, validation, no-traffic deployment, promotion and rollback instructions](mlops/README_DEPLOY.md)
 
-Base URL `https://converter-iq-api-2ceexqz75q-uc.a.run.app`; all routes are under `/api/` (the bare root returns 404 by design).
+The current build-only script is `mlops/build_vertex_cloudrun.sh`. It verifies the DVC package, Git-tracked serving copy and recovered RAG artifact before building the AMD64 image. Push and deployment are separate actions. **Do not use the legacy `deploy_backend_cloudrun.sh` or `cloudbuild.yaml` to redeploy the MS4 CNN**: they still reference the previous training artifact. No runtime retraining or DVC download occurs.
 
-```bash
-curl -s https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health
-curl -s -F "file=@backend/sample_data/real_candidates/episode_grid_phase_disconnection.json" https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/predict
-```
-
-The model is never trained or downloaded at runtime. At image build time the script runs
-`dvc pull ml/data/processed/final_cnn_k5_alpha040.keras ml/data/processed/channel_scale.npy`,
-checks both against `dvc.lock`, and bakes them into the image with the calibration temperature and
-`ml/modeling/{inference.py,fault_mapping.*}`. `dvc.lock` stays the single source of truth.
-
-```bash
-# once per machine
-gcloud auth login && gcloud auth application-default login
-gcloud config set project omega-scope-507518-s3
-
-# deploy or redeploy (repo root; Git Bash on Windows)
-bash mlops/deploy_backend_cloudrun.sh                    # CNN-backed image (default)
-bash mlops/deploy_backend_cloudrun.sh --backend rules    # rules-only, fastest path to a live URL
-bash mlops/deploy_backend_cloudrun.sh --local            # build with local Docker instead of Cloud Build
-bash mlops/deploy_backend_cloudrun.sh --skip-build --tag <tag>   # redeploy an existing image
-
-# verify: fails on a bad response or the wrong backend (add --backend rules after a rules deploy)
-# on a pass, writes docs/ms3/cloud-run-curl.txt (screenshot: docs/ms3/cloud-run-curl.png)
-bash mlops/smoke_test.sh
-```
-
-Roll back: `gcloud run services update-traffic converter-iq-api --region us-central1 --to-revisions <REVISION>=100`.
-Logs: the structured events described under "Production monitoring" appear in Cloud Logging for this service.
+The prior revision `converter-iq-api-00002-6bh` is retained for rollback. Do not change traffic simply to run tests. See the deployment guide for authorized rollback and verification.
 
 ## Sample episodes and known limitations
 
@@ -442,14 +487,14 @@ the CNN's held-out test split (`backend/sample_data/real_candidates/`, selection
 Each fault episode starts with 15–19 healthy cycles, then 11 fault cycles. Sent to the live CNN, all 8 are
 classified into their own category.
 
-**Pre-fault cycles.** In four of the seven fault episodes (grid phase disconnection, grid disturbance, harmonic
+**Historical MS3 pre-fault observations (older CNN).** In four of the seven fault episodes (grid phase disconnection, grid disturbance, harmonic
 distortion, IGBT / driver fault) the CNN marks the leading cycles healthy and the fault where it starts. In
 three (AC grid short circuit, DC bus short circuit, DC bus voltage abnormality) it labels every cycle with the
 fault, including the leading healthy ones, at moderate confidence (69–77 %), so the UI timeline is red from
 cycle 1. The episode verdict is still correct. For a demo, the grid phase disconnection sample shows the
 healthy → fault transition best.
 
-**MS2 synthetic samples.** The four episodes directly under `backend/sample_data/` were generated by the
+**MS2 synthetic samples (historical CNN observations).** The four episodes directly under `backend/sample_data/` were generated by the
 Milestone 2 rule script and are kept for the rules backend and its tests. Against the CNN, `episode_unbalance`
 and `episode_harmonics` are classified Healthy: their synthetic distortions are milder than real faults in the
 training data.
@@ -461,10 +506,9 @@ of those calibrated probabilities and have not been evaluated for calibration on
 
 The backend container never trains anything. `backend/app/serving.py` picks one backend at startup:
 
-- `MODEL_BACKEND=cnn`: the 1D CNN, trained offline in the `ml` container and versioned with DVC
-  (`ml/data/processed/final_cnn_k5_alpha040.keras` + `channel_scale.npy`), served through
+- `MODEL_BACKEND=cnn`: the Vertex-trained 1D CNN from the verified DVC package in `ml/artifacts/vertex-fine-leaf-3.dvc`, baked from `models/cnn/` with scale and temperature, served through
   `ml/modeling/inference.py` and `fault_mapping.py` as 8 product categories.
-- `MODEL_BACKEND=rules`, or unset: the rule-based model in `backend/app/model.py` (`rules-v0`).
+- `MODEL_BACKEND=rules`, or unset in `serving.py`: the rule-based model in `backend/app/model.py` (`rules-v0`). **The MS4 `docker-compose.yml` explicitly sets `MODEL_BACKEND=cnn`; therefore Compose uses the CNN by default.**
 
 If the CNN cannot load, the service falls back to rules and reports `model_backend="rules"` in every
 response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployment contract".
@@ -473,7 +517,7 @@ response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployme
 
 1. Data processing + web interface — Oct 11
 2. Containerised model, basic mock-up — Oct 20
-3. Integrate model into running system — Nov 12  ← this
+3. Integrate model into running system — Nov 12
 4. User-ready interface + screening, photo ingestion — Nov 22
-5. Deployment-ready, no bugs — Dec 1
+5. Deployment-ready local stack, tests, CI, design documentation — Dec 1  ← MS4
 6. Kubernetes deployment + showcase — Dec 10

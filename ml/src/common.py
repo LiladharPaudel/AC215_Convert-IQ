@@ -1,7 +1,8 @@
 """Shared paths, constants and logging for the ML pipeline.
 
-Everything mirrors ml/notebooks/02_split_and_baseline_WY.ipynb; the notebook is the
-exploration record, these scripts are the reproducible pipeline.
+These scripts reproduce the original exploratory preprocessing and split.
+Historical results are preserved in ml/experiments/notebook_results.md;
+the Python scripts are the executable pipeline.
 """
 import logging
 import os

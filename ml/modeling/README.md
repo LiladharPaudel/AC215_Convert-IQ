@@ -1,6 +1,101 @@
-# ConverterIQ — MS2 Modeling Deliverables
+# ConverterIQ — Modeling Deliverables
 
-This folder contains the EDA/modeling-side deliverables for Milestone 2.
+This folder contains the historical MS2 modeling deliverables and the verified MS4 model comparison.
+
+## MS4 — Verified model comparison (December 1, 2026)
+
+The current serving model is the Vertex AI-trained `fine-leaf-3`
+1D-CNN, model version `cnn-k5-a040-T1.01-40ba3cb5`.
+
+### Experimental configuration
+
+| Parameter | Decision Tree | Random Forest | Vertex 1D-CNN |
+|---|---|---|---|
+| Input | Flattened 60 values | Flattened 60 values | 20 timesteps, 3 channels |
+| Training samples | 270,235 | 270,235 | 270,235 |
+| Test samples | 57,639 | 57,639 | 57,639 |
+| Classes | 48 | 48 | 48 |
+| Random seed | 42 | 42 | 42 |
+| Class weighting | balanced | balanced_subsample | alpha = 0.40 |
+| Model configuration | sklearn decision tree | 200 trees | kernel size 5 |
+| Training epochs | N/A | N/A | 70 (best epoch 65) |
+
+The classical baselines were rerun locally with Python 3.11.4,
+NumPy 2.4.6, scikit-learn 1.9.1 and W&B 0.31.0.
+The CNN was trained on Vertex AI.
+
+### Held-out test performance
+
+| Model | Accuracy | Balanced Accuracy | Macro-F1 | Weighted-F1 |
+|---|---:|---:|---:|---:|
+| Decision Tree | 86.11% | 64.00% | 64.05% | 85.97% |
+| Random Forest | **88.41%** | 62.28% | 63.44% | **86.86%** |
+| Vertex 1D-CNN | 79.64% | **73.52%** | **65.57%** | 82.73% |
+
+![MS4 comparison](../results/ms4/baseline-comparison/model_comparison.png)
+
+Random Forest achieves the highest overall accuracy and weighted F1, while the Vertex 1D-CNN achieves the highest balanced accuracy and macro-F1. Relative to Random Forest, the CNN improves balanced accuracy by 11.25 percentage points and macro-F1 by 2.13 percentage points, at the cost of lower overall accuracy and weighted F1.
+
+These results support retaining the CNN for imbalanced fault classification, where performance across classes matters. Performance on specific critical fault classes requires further per-class evaluation.
+
+### Reproducibility and data identity
+
+The eight classical baseline metrics differ from the original
+`baseline_results.json` by less than 0.1 percentage points.
+Maximum absolute difference: 0.0913 percentage points.
+
+The original baseline JSON is retained unchanged. The W&B-enabled
+rerun is stored separately in
+[baseline_results_ms4_wandb.json](baseline_results_ms4_wandb.json).
+
+The CNN and baseline test feature/label files were checked using
+SHA-256, and the exported CNN test labels match the baseline labels.
+
+### Calibration of the promoted CNN
+
+Temperature `1.0121313057324515` was fitted on validation logits
+only. The held-out test set was not used to optimize temperature.
+
+| Test metric | Raw (T=1) | Calibrated |
+|---|---:|---:|
+| Accuracy (48-class) | 79.6423% | 79.6423% |
+| NLL | 0.383694 | 0.383806 |
+| ECE (15 bins) | 5.3786% | 5.4070% |
+| Brier score | 0.214437 | 0.214357 |
+
+Temperature scaling slightly improved validation NLL but did not
+improve held-out test NLL or ECE relative to T=1.
+The 48-class top-1 predictions are unchanged.
+
+### Experiment tracking and evidence
+
+- [Classical baselines: solar-star-4](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/zffp1p82)
+- [Selected CNN training: fine-leaf-3](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/9gt02kv9)
+- [CNN test evaluation: focirm7a](https://forge.coreweave.com/wandb/chingc28-harvard-university/converter-iq/runs/focirm7a)
+- [Model comparison JSON](../results/ms4/baseline-comparison/model_comparison.json)
+- [Reproducibility JSON](../results/ms4/baseline-comparison/reproducibility_comparison.json)
+- [W&B run verification](../results/ms4/baseline-comparison/wandb_run_verification.json)
+- [Model and dataset verification](../results/ms4/baseline-comparison/model_data_verification.json)
+- [W&B screenshots and project links](../../docs/PROJECT_LINKS.md)
+
+The CNN test evaluation run was logged retrospectively from previously
+exported logits, without additional training or inference.
+
+### Limitations
+
+The final three-model comparison was completed after deployment and was not an automated pre-deployment quality gate. The original logits export manifest recorded the model path but not its checksum at export time. Subsequent verification established that the current model file matches the W&B training artifact and recorded deployment model identity.
+
+OOD detection was studied in MS3 but was not deployed as a validated
+production detector. See
+[MS3_MODEL_RELIABILITY.md](../../docs/MS3_MODEL_RELIABILITY.md).
+
+---
+
+## Historical MS2 modeling record
+
+The following sections preserve the earlier modeling documentation.
+The verified MS4 comparison above supersedes the historical
+performance table for the current deployed model.
 
 ## Scope for MS2
 
@@ -109,7 +204,7 @@ The baseline script is:
 train_baselines.py
 ```
 
-Final held-out test results:
+Historical comparison as previously documented. The CNN row refers to the pre-MS4 model, while the classical baseline values match the later rerun. Use the verified MS4 table above for the current comparison:
 
 | Model | Accuracy | Balanced Accuracy | Macro F1 | Weighted F1 |
 |---|---:|---:|---:|---:|

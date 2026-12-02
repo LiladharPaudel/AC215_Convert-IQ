@@ -28,3 +28,6 @@ ml/data/examples/
 .coverage
 htmlcov/
 coverage.xml
+
+# Local W&B experiment logs
+/wandb/
