@@ -15,6 +15,7 @@ Status updated December 1, 2026. The model integration branch has been deployed;
 | Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
 | Testing/evidence | [a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b) | Eight new artifact tests, real CNN test, deployment/test evidence |
 | GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Final integrated run link to be added after merge; download coverage and Playwright reports |
+| Final integrated CI | [milestone4 run](PASTE_THE_ACTIONS_RUN_URL_HERE) | All eight jobs green after PRs #15–#19 merged |
 | Historical CI | [Section A run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/45308486026) | Not final integrated CI |
 | Section B demo | [Vidyard](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) | Historical frontend-to-API demo, before Vertex promotion |
 | Design / testing | [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) | Architecture, diagrams, manual commands and coverage scope |
