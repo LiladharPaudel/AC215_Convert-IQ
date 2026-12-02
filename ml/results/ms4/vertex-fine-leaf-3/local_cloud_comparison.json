@@ -1,0 +1,90 @@
+[
+  {
+    "sample": "episode_ac_grid_short_circuit.json",
+    "local_label": "AC Grid Short Circuit",
+    "cloud_label": "AC Grid Short Circuit",
+    "label_match": true,
+    "local_confidence": 0.7736,
+    "cloud_confidence": 0.7736,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_dc_bus_short_circuit.json",
+    "local_label": "DC Bus Short Circuit",
+    "cloud_label": "DC Bus Short Circuit",
+    "label_match": true,
+    "local_confidence": 0.7056,
+    "cloud_confidence": 0.7056,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_dc_bus_voltage_abnormality.json",
+    "local_label": "DC Bus Voltage Abnormality",
+    "cloud_label": "DC Bus Voltage Abnormality",
+    "label_match": true,
+    "local_confidence": 0.7133,
+    "cloud_confidence": 0.7133,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_grid_disturbance.json",
+    "local_label": "Grid Disturbance",
+    "cloud_label": "Grid Disturbance",
+    "label_match": true,
+    "local_confidence": 0.6541,
+    "cloud_confidence": 0.6541,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_grid_phase_disconnection.json",
+    "local_label": "Grid Phase Disconnection",
+    "cloud_label": "Grid Phase Disconnection",
+    "label_match": true,
+    "local_confidence": 1.0,
+    "cloud_confidence": 1.0,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_harmonic_distortion.json",
+    "local_label": "Harmonic Distortion",
+    "cloud_label": "Harmonic Distortion",
+    "label_match": true,
+    "local_confidence": 1.0,
+    "cloud_confidence": 1.0,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_healthy.json",
+    "local_label": "Healthy / Normal Operation",
+    "cloud_label": "Healthy / Normal Operation",
+    "label_match": true,
+    "local_confidence": 1.0,
+    "cloud_confidence": 1.0,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  },
+  {
+    "sample": "episode_igbt_driver_fault.json",
+    "local_label": "IGBT / Driver Fault",
+    "cloud_label": "IGBT / Driver Fault",
+    "label_match": true,
+    "local_confidence": 1.0,
+    "cloud_confidence": 1.0,
+    "confidence_difference": 0.0,
+    "cycle_labels_match": true,
+    "cycle_fault_ids_match": true
+  }
+]

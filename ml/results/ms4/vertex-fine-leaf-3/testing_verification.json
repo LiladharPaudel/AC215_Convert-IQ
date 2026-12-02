@@ -1,0 +1,73 @@
+{
+  "verification_date": "2026-11-28",
+  "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
+  "backend": {
+    "tests": {
+      "tests": 108,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 12,
+      "passed": 96
+    },
+    "coverage": {
+      "statements": 786,
+      "covered": 753,
+      "uncovered": 33,
+      "coverage_percent": 95.8
+    },
+    "coverage_scope": "backend/app",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "skipped_reason": "12 live API tests require a running API; verified separately in local and cloud environments."
+  },
+  "ml": {
+    "tests": {
+      "tests": 41,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 41
+    },
+    "coverage": {
+      "statements": 355,
+      "covered": 186,
+      "uncovered": 169,
+      "coverage_percent": 52.39
+    },
+    "coverage_scope": "ml/modeling"
+  },
+  "frontend": {
+    "passed": 36,
+    "failed": 0,
+    "test_files": 9,
+    "statements_percent": 97.41,
+    "branches_percent": 89.01,
+    "functions_percent": 70.83,
+    "lines_percent": 97.41,
+    "evidence_source": "Observed local Docker Vitest coverage report"
+  },
+  "vertex_artifact_tests": {
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 8
+  },
+  "real_cnn_test": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 1
+  },
+  "production_api_tests": {
+    "tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 12
+  },
+  "playwright_e2e": {
+    "status": "pending final CI verification"
+  }
+}

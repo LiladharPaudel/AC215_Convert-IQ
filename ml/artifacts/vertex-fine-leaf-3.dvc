@@ -1,0 +1,6 @@
+outs:
+- md5: 001589ef36c6a35e397f2be36976e6d5.dir
+  size: 2668828
+  nfiles: 3
+  hash: md5
+  path: vertex-fine-leaf-3

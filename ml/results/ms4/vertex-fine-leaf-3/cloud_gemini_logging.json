@@ -1,0 +1,20 @@
+[
+  {
+    "jsonPayload": {
+      "latency_ms": 3321.1,
+      "model": "gemini-2.5-flash",
+      "ok": true,
+      "operation": "generate"
+    },
+    "timestamp": "2026-11-28T19:30:15.249Z"
+  },
+  {
+    "jsonPayload": {
+      "latency_ms": 749.1,
+      "model": "gemini-embedding-001",
+      "ok": true,
+      "operation": "embed"
+    },
+    "timestamp": "2026-11-28T19:30:11.922Z"
+  }
+]
