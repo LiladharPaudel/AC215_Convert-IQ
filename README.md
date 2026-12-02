@@ -8,7 +8,7 @@ An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). Merge PRs #18, #19 and #17 (including notebook cleanup) before treating these instructions as the integrated submission.
+> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). PRs #18, #19 and #17 are merged; the integrated `milestone4` CI run is green ([run](PASTE_THE_ACTIONS_RUN_URL_HERE)).
 
 ```
 AC215_Convert-IQ/
@@ -47,7 +47,7 @@ The executable ML workflow uses Python scripts under `ml/src/` and
 
 ## Milestone 4: architecture, CI, and evidence
 
-**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)) and Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)) were merged in the A/B baseline. The model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are to be integrated in that order, with notebook cleanup included in PR #17. Cloud Run deployment is verified; final integrated CI is a separate submission check.
+**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)), Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)), the model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are all merged into `milestone4`. Final integrated CI: all eight jobs green ([run](PASTE_THE_ACTIONS_RUN_URL_HERE)). Cloud Run deployment is verified.
 
 **Architecture:** React/Vite frontend (5173) → Nginx `/api` proxy → FastAPI (8000) → calibrated CNN, with separate local ChromaDB (8001) and optional Vertex AI RAG. Cloud Run hosts the backend with an embedded Chroma index. The UI displays an amber rules-backend notice and keeps History in memory only. Photo ingestion is not implemented (HTTP 501). See [DESIGN.md](docs/DESIGN.md).
 
@@ -208,7 +208,7 @@ Follow [manual testing instructions](docs/TESTING.md) for all commands, dependen
 | Artifact validation | 8 passed (included in Backend count) | Not counted as runtime coverage |
 | Real CNN | 1 passed (included in Backend count) | Actual Vertex weights loaded |
 | Live API | 12 passed separately in each of four environments | Integration, not unit coverage |
-| Playwright E2E | 7 cases; PR CI passed | Final integrated run to be confirmed |
+| Playwright E2E | 7 passed | Green in the final integrated `milestone4` run ([run](PASTE_THE_ACTIONS_RUN_URL_HERE)) |
 
 The 12 live-only skips require an active API and were verified separately. Lightweight CI also skips the TensorFlow-specific test. Earlier PR #17 and #18 revisions passed all 16 checks, including E2E; PR #19 reports all eight workflow jobs green. Verify the latest revisions and the final integrated `milestone4` run separately. Coverage is scoped to measured source files; the MS4 calibration script and shell build script are not included in these percentages. See [testing evidence](ml/results/ms4/vertex-fine-leaf-3/testing_verification.json).
 

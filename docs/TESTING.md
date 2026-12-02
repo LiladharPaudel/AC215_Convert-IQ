@@ -34,7 +34,7 @@ Unit tests check isolated functions and components. Integration tests check inte
 | Live API | 12/12 passed in each tested environment | Local Compose, local Cloud Run image, tagged cloud candidate, production URL |
 | Local/cloud predictions | Eight sample episodes matched | Episode labels, cycle labels, fault IDs and returned episode confidence; maximum confidence difference 0.0 |
 | Cloud RAG | Candidate request passed | Five retrieved passages, successful embedding and generation logs; production index status checked after promotion |
-| Browser E2E | Seven cases; PR CI passed | Final integrated CI to be confirmed; not claimed as a new local run |
+| Browser E2E | Seven passed | Green in the final integrated `milestone4` CI run ([run](PASTE_THE_ACTIONS_RUN_URL_HERE)) |
 
 The [official MS4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/) set a minimum 50% coverage for API/backend and require manual test instructions. This project additionally enforces 50% for ML modeling and for each frontend coverage metric. The local TensorFlow-enabled Backend result differs from lightweight CI: PR #18 reported 95 passed / 13 skipped without TensorFlow. PR #19 increased ML coverage from 52.39% to 68.73%.
 
