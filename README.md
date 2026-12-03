@@ -2,6 +2,7 @@
 
 **Group:** Convert-IQ  ·  **Team:** Ching Chiu, Wenwen Yi, Liladhar Paudel  ·  **Course:** AC215 Fall 2026
 
+[![CI](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/workflows/ci.yml/badge.svg?branch=milestone4)](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/workflows/ci.yml?query=branch%3Amilestone4)
 
 AI-powered fault diagnosis for grid-connected power converters.
 An engineer uploads a recorded episode of three-phase current (or, later, a
