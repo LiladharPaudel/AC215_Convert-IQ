@@ -1,0 +1,9 @@
+# Maps historical author strings to one name per person (git log / shortlog honour this; the GitHub web UI does not).
+Ching Chiu <131643124+chingc28@users.noreply.github.com> Your Name <you@example.com>
+Ching Chiu <131643124+chingc28@users.noreply.github.com> chingc28 <131643124+chingc28@users.noreply.github.com>
+Ching Chiu <131643124+chingc28@users.noreply.github.com> chingc28 <chingchiu0728@gmail.com>
+Liladhar Paudel <paudel.liladhar.10@gmail.com> Liladhar Paudel <118878822+LiladharPaudel@users.noreply.github.com>
+Liladhar Paudel <paudel.liladhar.10@gmail.com> Liladhar Paudel <aipurpose@yahoo.com>
+Liladhar Paudel <paudel.liladhar.10@gmail.com> LiladharPaudel <paudel.liladhar.10@gmail.com>
+Wenwen Yi <cirrus.yi@gmail.com> Wenwen Yi <wenwenyi@Wenwens-MacBook-Pro.local>
+Wenwen Yi <cirrus.yi@gmail.com> fakesmart <90522575+fakesmart@users.noreply.github.com>

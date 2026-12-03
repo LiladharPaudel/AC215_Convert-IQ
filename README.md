@@ -521,3 +521,11 @@ response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployme
 4. User-ready interface + screening, photo ingestion — Nov 22
 5. Deployment-ready local stack, tests, CI, design documentation — Dec 1  ← MS4
 6. Kubernetes deployment + showcase — Dec 10
+
+## Who did what
+
+Some earlier commits on this branch carry the placeholder author `Your Name <you@example.com>`; all of them were made from Ching Chiu's machine before `git config user.name` was set. A `.mailmap` at the repository root maps every author variant to the right person for `git log` and `git shortlog`. By area:
+
+- **Ching Chiu** (platform and ops): DVC setup and pipeline stages, Vertex AI custom job and KFP pipeline, W&B wiring, structured logging and Cloud Monitoring, MS3 evidence and README; MS4 Section B: ESLint and Vitest unit tests, Playwright end-to-end tests, the rules-fallback notice, `ci-frontend.yml` and `ci-e2e.yml`, the web image in the build matrix, the demo, integration of the MS4 pull requests and the fresh-clone check; presentations and study materials.
+- **Liladhar Paudel** (deployment and backend runtime): Cloud Run deployment, `serving.py`, API docs; MS4 Section A: ruff, backend unit and integration tests and coverage, Docker Compose from a fresh clone, `ci.yml`, `ci-backend.yml`, `ci-ml.yml`, `ci-build.yml`, the CNN served locally, ML test coverage, RAG timeouts/retries/logging; promotion of the Vertex-trained `fine-leaf-3` model to Cloud Run.
+- **Wenwen Yi** (model): calibration, the 48→8 fault mapping, OOD study, W&B instrumentation, real sample episodes; MS4 Section C: `docs/DESIGN.md`, `docs/TESTING.md`, `docs/PROJECT_LINKS.md`, the README rewrite, W&B baseline runs and the temperature-comparison evidence.
