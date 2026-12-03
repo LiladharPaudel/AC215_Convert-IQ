@@ -10,6 +10,7 @@ Status updated December 1, 2026. The model integration branch has been deployed;
 | Section A | [PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) | Backend, CI, RAG robustness |
 | Section B | [PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) | Frontend, E2E, fallback notice |
 | Section C | [PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17) | Design, testing, README and links |
+| Milestone 4 presentation | [ConverterIQ_Milestone_4_Presentation.pdf](ConverterIQ_Milestone_4_Presentation.pdf) | Slides for the MS4 presentation |
 | Model integration | [PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) | New CNN, calibration, deployment and tests |
 | ML helper tests | [PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19), [CI run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46609237113) | 50 ML tests, 68.73% coverage; `train_final_cnn.py` 62% (fake TensorFlow) |
 | Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
