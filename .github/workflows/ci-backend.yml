@@ -32,6 +32,12 @@ jobs:
       - name: Run tests with coverage
         run: uv run pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=50
 
+      - name: Coverage summary to job page
+        if: always()
+        run: |
+          echo '## Backend coverage (app/, pytest-cov)' >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v7
