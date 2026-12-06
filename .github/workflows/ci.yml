@@ -34,6 +34,10 @@ jobs:
               - 'models/**'
               - 'docker-compose*.yml'
               - '.dockerignore'
+              # ML files copied into the API image (see backend/Dockerfile)
+              - 'ml/modeling/inference.py'
+              - 'ml/modeling/fault_mapping.py'
+              - 'ml/modeling/fault_mapping.json'
             ml:
               - 'ml/**'
             frontend:
@@ -60,6 +64,10 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.ml == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-build.yml
+    with:
+      ml: ${{ needs.changes.outputs.ml == 'true' || needs.changes.outputs.ci == 'true' }}
+      api: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true' }}
+      web: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' }}
 
   e2e:
     needs: [changes, frontend]
