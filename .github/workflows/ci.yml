@@ -3,20 +3,66 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:   # manual "Run workflow" button: runs all jobs
 
 jobs:
+  # Find out which parts of the repo changed, so each job below runs only when needed.
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      ml: ${{ steps.filter.outputs.ml }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      # "ci" means run everything: workflow files changed, or a manual run.
+      ci: ${{ steps.filter.outputs.ci == 'true' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Check which folders changed
+        id: filter
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'models/**'
+              - 'docker-compose*.yml'
+              - '.dockerignore'
+            ml:
+              - 'ml/**'
+            frontend:
+              - 'frontend/**'
+            ci:
+              - '.github/workflows/**'
+
   backend:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-backend.yml
 
   ml:
+    needs: changes
+    if: ${{ needs.changes.outputs.ml == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-ml.yml
 
   frontend:
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-frontend.yml
 
   build:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.ml == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-build.yml
 
   e2e:
+    needs: [changes, frontend]
+    # Runs after frontend passes, or when frontend was skipped (backend-only change); never after a failure.
+    if: ${{ !cancelled() && !failure() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') }}
     uses: ./.github/workflows/ci-e2e.yml
-    needs: [frontend]
