@@ -1,0 +1,23 @@
+{
+  "displayName": "ConverterIQ API: CNN fallback to rules",
+  "documentation": {
+    "content": "The converter-iq-api service started on the rule-based fallback (the CNN failed to load), or served a prediction with model_backend=rules.\n\nWhat to check:\n1. Cloud Logging: jsonPayload.event=\"model_load\" AND jsonPayload.fallback=true. The error field says why the CNN did not load.\n2. /api/health on the affected revision (label: revision).\n3. Fix the model artifact or the MODEL_BACKEND setting, or move traffic back to the last good revision as described in mlops/README_DEPLOY.md.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "CNN load fallback or a prediction served by rules",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"converter-iq-api\" AND ((jsonPayload.event=\"model_load\" AND jsonPayload.fallback=true) OR (jsonPayload.event=\"predict\" AND jsonPayload.model_backend=\"rules\"))",
+        "labelExtractors": {
+          "revision": "EXTRACT(resource.labels.revision_name)"
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": { "period": "300s" },
+    "autoClose": "1800s"
+  }
+}
