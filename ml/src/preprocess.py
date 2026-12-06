@@ -25,8 +25,16 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from .common import (
-    NUM_CLASSES, PHASES, PROCESSED_DIR, RANDOM_STATE, RAW_PATH, SAMPLES_PER_PHASE,
-    SAT_TOL, SAT_VALUE, TEST_RATIO, VAL_RATIO, get_logger,
+    PHASES,
+    PROCESSED_DIR,
+    RANDOM_STATE,
+    RAW_PATH,
+    SAMPLES_PER_PHASE,
+    SAT_TOL,
+    SAT_VALUE,
+    TEST_RATIO,
+    VAL_RATIO,
+    get_logger,
 )
 
 

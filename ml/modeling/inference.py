@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+
 from fault_mapping import aggregate_probs, load_mapping
 
 

@@ -31,8 +31,11 @@ def softmax(z):
 
 
 def ece(prob, y, bins=15):
-    conf = prob.max(axis=1); pred = prob.argmax(axis=1); correct = (pred == y).astype(float)
-    edges = np.linspace(0, 1, bins + 1); total = 0.0
+    conf = prob.max(axis=1)
+    pred = prob.argmax(axis=1)
+    correct = (pred == y).astype(float)
+    edges = np.linspace(0, 1, bins + 1)
+    total = 0.0
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (conf > lo) & (conf <= hi)
         if m.any():
@@ -65,14 +68,16 @@ def main():
 
     import tensorflow as tf  # noqa: E402
 
-    X = np.load(a.data_dir / "X_test.npy"); y = np.load(a.data_dir / "y_test.npy")
+    X = np.load(a.data_dir / "X_test.npy")
+    y = np.load(a.data_dir / "y_test.npy")
     scale = np.load(a.data_dir / "channel_scale.npy")
     model = tf.keras.models.load_model(model_path)
 
     # Logits: rebuild the final Dense without its softmax and copy its weights, so temperature scaling applies to pre-softmax values.
     last = model.layers[-1]
     lin = tf.keras.layers.Dense(last.units, activation=None, name="logits")
-    lin.build(last.input.shape); lin.set_weights(last.get_weights())
+    lin.build(last.input.shape)
+    lin.set_weights(last.get_weights())
     logits_model = tf.keras.Model(model.inputs, lin(model.layers[-2].output))
 
     logits = logits_model.predict(asinh_scale(X, scale), batch_size=512, verbose=0)

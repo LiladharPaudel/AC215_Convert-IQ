@@ -5,13 +5,13 @@ import json
 from pathlib import Path
 
 import numpy as np
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
     f1_score,
 )
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
 
 # W&B ADDED: Optional tracking shared with CNN/evaluate stages.
 from wandb_tracking import start_run

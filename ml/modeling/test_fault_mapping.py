@@ -1,5 +1,7 @@
 import numpy as np
-from fault_mapping import load_mapping, aggregate_probs
+
+from fault_mapping import aggregate_probs, load_mapping
+
 
 def test_mapping_coverage():
     mapping=load_mapping()
