@@ -15,11 +15,18 @@ Artifact locations (set in mlops/Dockerfile.cloudrun; the defaults point into th
     SCALE_PATH        ml/data/processed/channel_scale.npy             (DVC)
     TEMPERATURE_PATH  ml/results/ms3/calibration_logits/temperature.json
     MAPPING_PATH      ml/modeling/fault_mapping.json
+    OOD_THRESHOLD_PATH  ood_threshold.json next to MODEL_PATH (optional; made by ml/ms4/fit_ood_threshold.py)
+
+OOD check (CNN only): an energy score per cycle is compared with the threshold. The threshold is
+used only when its model_md5 matches the loaded model file; otherwise the check is off (`ood` is
+None in responses) and a WARNING `ood_load` event says why. Predictions are never affected.
 Wenwen's modules are imported from PYTHONPATH (/srv/ml_modeling in the image) or, locally,
 from ml/modeling in the repo. They are used as they are; nothing here re-implements them.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import sys
@@ -30,7 +37,7 @@ import numpy as np
 
 from . import model as rules
 from .observability import log_event
-from .schemas import Alternative, Prediction
+from .schemas import Alternative, OodInfo, Prediction
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ML_MODELING_DIR = REPO_ROOT / "ml" / "modeling"
@@ -53,6 +60,10 @@ class RulesBackend:
 
     def predict_episode(self, episode: np.ndarray) -> list[tuple[Prediction, int | None]]:
         return [(rules.classify(cyc), None) for cyc in episode]
+
+    def predict_with_ood(self, episode: np.ndarray):
+        """Rules have no logits, so there is no energy score: ood is None."""
+        return self.predict_episode(episode), None
 
 
 def _import_wenwen():
@@ -82,7 +93,7 @@ class CnnBackend:
     kind = "1-D CNN, temperature-calibrated, 48 faults -> 8 product categories"
 
     def __init__(self, logits_model, channel_scale, temperature: float, mapping: dict,
-                 version: str | None = None):
+                 version: str | None = None, ood_threshold: dict | None = None):
         self._inf, self._fm = _import_wenwen()
         self.logits_model = logits_model
         self.channel_scale = np.asarray(channel_scale, dtype=np.float64)
@@ -96,6 +107,7 @@ class CnnBackend:
             raise ValueError("fault_mapping.json must have exactly one group with key 'healthy'")
         self.healthy_label = healthy[0]["label"]
         self.version = version or f"cnn-k5-a040-T{self.temperature:.4f}"
+        self.ood_threshold = ood_threshold  # dict from ood_threshold.json, or None (check off)
         self.note = (f"Calibrated with temperature T={self.temperature:.4f} (fit on validation). Category "
                      "probabilities are sums of calibrated 48-way probabilities; the 8-way calibration "
                      "itself has not been evaluated separately.")
@@ -108,6 +120,7 @@ class CnnBackend:
         temp_path = os.getenv("TEMPERATURE_PATH",
                               str(REPO_ROOT / "ml/results/ms3/calibration_logits/temperature.json"))
         map_path = os.getenv("MAPPING_PATH", str(ML_MODELING_DIR / "fault_mapping.json"))
+        ood_path = os.getenv("OOD_THRESHOLD_PATH", str(Path(model_path).with_name("ood_threshold.json")))
         for p in (model_path, scale_path, temp_path, map_path):
             if not Path(p).is_file():
                 raise FileNotFoundError(p)
@@ -123,16 +136,38 @@ class CnnBackend:
             temperature=inf.load_temperature(temp_path),
             mapping=fm.load_mapping(map_path),
             version=version,
+            ood_threshold=load_ood_threshold(ood_path, model_path),
         )
         backend.predict_episode(np.zeros((1, 60), dtype=np.float32) + 1.0)  # warm up the graph once
         return backend
 
     def predict_episode(self, episode: np.ndarray) -> list[tuple[Prediction, int | None]]:
         """All cycles in one forward pass; per cycle exactly Wenwen's predict_context math."""
+        return self._predictions(self._logits(episode))
+
+    def predict_with_ood(self, episode: np.ndarray) -> tuple[list[tuple[Prediction, int | None]], OodInfo | None]:
+        """Same single forward pass, plus the energy-score OOD check on the same logits."""
+        logits = self._logits(episode)
+        return self._predictions(logits), self._ood(logits)
+
+    def _logits(self, episode: np.ndarray) -> np.ndarray:
         x = self._inf.asinh_scale(episode_to_cycles(episode), self.channel_scale)
         logits = np.asarray(self.logits_model.predict(x, verbose=0, batch_size=1024), dtype=np.float64)
         if logits.shape != (len(x), 48):
             raise ValueError(f"Expected logits shape ({len(x)}, 48), got {logits.shape}")
+        return logits
+
+    def _ood(self, logits: np.ndarray) -> OodInfo | None:
+        if self.ood_threshold is None:
+            return None
+        threshold = float(self.ood_threshold["threshold"])
+        min_fraction = float(self.ood_threshold["episode_min_fraction"])
+        energy = self._inf.energy_score(logits, self.temperature)
+        fraction = float(np.mean(energy > threshold))
+        return OodInfo(threshold=threshold, flagged_fraction=round(fraction, 4),
+                       flagged=fraction > min_fraction, episode_min_fraction=min_fraction)
+
+    def _predictions(self, logits: np.ndarray) -> list[tuple[Prediction, int | None]]:
         out = []
         for z in logits:
             prob = self._inf.calibrated_softmax(z, self.temperature)
@@ -151,6 +186,37 @@ class CnnBackend:
                 int(np.argmax(prob)),
             ))
         return out
+
+
+def _md5(path: str | Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_ood_threshold(path: str | Path, model_path: str | Path) -> dict | None:
+    """Read ood_threshold.json; None (check off) if missing, invalid or made for another model."""
+    if not Path(path).is_file():
+        log_event("ood_load", level=logging.WARNING, enabled=False, reason=f"no threshold file: {path}")
+        return None
+    try:
+        cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+        threshold = float(cfg["threshold"])
+        min_fraction = float(cfg["episode_min_fraction"])
+        if not np.isfinite(threshold) or not 0 <= min_fraction < 1:
+            raise ValueError("threshold must be finite and episode_min_fraction in [0, 1)")
+        if cfg.get("method") != "energy":
+            raise ValueError(f"unknown method {cfg.get('method')!r}")
+        if cfg.get("model_md5") != _md5(model_path):
+            raise ValueError("model_md5 does not match the loaded model file")
+    except Exception as e:  # never stop the API over the OOD check
+        log_event("ood_load", level=logging.WARNING, enabled=False, reason=f"{type(e).__name__}: {e}")
+        return None
+    log_event("ood_load", enabled=True, threshold=threshold, episode_min_fraction=min_fraction,
+              percentile=cfg.get("percentile"))
+    return cfg
 
 
 def load_backend():

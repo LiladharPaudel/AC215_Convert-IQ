@@ -34,6 +34,14 @@ The fitted temperature is 1.0121313057324515.
 The rounded temperature in the model version is
 for identification only.
 
+## OOD threshold
+
+`ood_threshold.json` holds the energy-score threshold for the API's
+out-of-distribution check (95th percentile on the validation cycles,
+made by `ml/ms4/fit_ood_threshold.py`). It records the model MD5; the API
+uses it only when that matches the loaded model file. See
+[the API docs](../../backend/API.md) for the field and the results.
+
 ## DVC source of truth
 
 DVC pointer:

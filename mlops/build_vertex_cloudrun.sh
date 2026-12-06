@@ -139,6 +139,10 @@ for name in [
 for name in names + ["metadata.json"]:
     shutil.copy2(serving / name, ctx / "model")
 
+# Optional OOD threshold; the API checks its model_md5 and turns the OOD check off if it does not match.
+if (serving / "ood_threshold.json").is_file():
+    shutil.copy2(serving / "ood_threshold.json", ctx / "model")
+
 shutil.copy2(
     "mlops/Dockerfile.cloudrun",
     ctx / "Dockerfile",

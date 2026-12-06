@@ -8,7 +8,8 @@ and every other key a queryable field under jsonPayload. Locally the same lines 
 What is logged
   request    one line per HTTP request: method, path, status, latency_ms, request_id
   predict    one line per /api/predict: verdict label, confidence, n_cycles, in_distribution,
-             inference_ms, model_version, filename
+             amplitude_ok, ood_flagged, ood_fraction (CNN only), inference_ms, model_version, filename
+  ood_load   once at startup (CNN): whether the OOD threshold is in use, or why not (WARNING)
   explain    one line per /api/rag/explain: label, k, n_passages, best_distance,
              generation model, latency_ms
   error      unhandled exceptions with stack trace, severity ERROR

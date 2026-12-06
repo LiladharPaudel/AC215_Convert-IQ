@@ -155,7 +155,14 @@ Constraints enforced by the current implementation:
   "inference_ms": 12.5,
   "model_version": "<active-model-version>",
   "model_backend": "cnn",
-  "taxonomy": "converteriq_product_8_including_healthy"
+  "taxonomy": "converteriq_product_8_including_healthy",
+  "ood": {
+    "method": "energy",
+    "threshold": -10.154226,
+    "flagged_fraction": 0.0,
+    "flagged": false,
+    "episode_min_fraction": 0.5
+  }
 }
 ```
 
@@ -185,11 +192,26 @@ Constraints enforced by the current implementation:
 | `cycles[].healthy` | boolean or null | Per-cycle healthy flag; usable for timeline coloring |
 | `cycles[].fault_id` | integer or null | Original fault code when supplied by CNN |
 | `waveform` | array of arrays | `n_cycles × 60` phase-major samples |
-| `in_distribution` | boolean | Distribution check result |
+| `in_distribution` | boolean | `false` if the amplitude check fails or, for the CNN, `ood.flagged` is true |
 | `inference_ms` | number | Server-side prediction/feature-processing elapsed time in milliseconds |
 | `model_version` | string | Active model version |
 | `model_backend` | string | Active backend (`cnn` or `rules`) |
 | `taxonomy` | string | Label taxonomy identifier |
+| `ood` | object or null | CNN energy-score check (below); `null` for the rules backend or when no matching threshold is loaded |
+| `ood.flagged_fraction` | number | Share of cycles whose energy score is above `ood.threshold` |
+| `ood.flagged` | boolean | `true` when `flagged_fraction` is above `ood.episode_min_fraction` (0.5) |
+
+#### Out-of-distribution (OOD) check
+
+Added after the MS4 TF feedback. For the CNN, each cycle gets an energy score, `-T * logsumexp(logits / T)` (larger = less like the training data), from the same forward pass as the prediction. The threshold in `models/cnn/ood_threshold.json` is the 95th percentile on the 58,227 validation cycles, made by `ml/ms4/fit_ood_threshold.py`:
+
+| Check | Result |
+| --- | --- |
+| Normal cycles above the threshold (validation / test) | 5.0% / 4.99% |
+| Synthetic phase-A dropout cycles above the threshold | 63%; AUROC test vs dropout 0.75 |
+| Real sample episodes in `backend/sample_data/real_candidates` | none flagged |
+
+The threshold is used only when its `model_md5` matches the loaded model; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
 
 #### Episode verdict aggregation
 
