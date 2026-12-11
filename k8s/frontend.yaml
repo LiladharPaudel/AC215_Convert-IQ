@@ -46,6 +46,7 @@ metadata:
   namespace: convert-iq
 spec:
   type: LoadBalancer
+  loadBalancerIP: 35.255.157.87  # reserved static IP convert-iq-web-ip
   selector:
     app: web
   ports:
