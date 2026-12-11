@@ -209,9 +209,13 @@ Added after the MS4 TF feedback. For the CNN, each cycle gets an energy score, `
 | --- | --- |
 | Normal cycles above the threshold (validation / test) | 5.0% / 4.99% |
 | Synthetic phase-A dropout cycles above the threshold | 63%; AUROC test vs dropout 0.75 |
+| Synthetic phase-B dropout cycles above the same threshold | 13,969 / 57,639 (24.24%) |
+| Synthetic phase-C dropout cycles above the same threshold | 44,017 / 57,639 (76.37%) |
 | Real sample episodes in `backend/sample_data/real_candidates` | none flagged |
 
-The threshold is used only when its `model_md5` matches the loaded model; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
+Each synthetic dropout zeros one channel across all 20 time steps of the same test cycles. Sensitivity was lowest for phase B. These are cycle-level detection rates.
+
+The threshold is used only when its `model_md5` matches the loaded model and its fitted temperature equals the serving temperature; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
 
 #### Episode verdict aggregation
 
