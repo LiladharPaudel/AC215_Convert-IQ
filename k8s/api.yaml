@@ -1,0 +1,83 @@
+# Backend API on GKE: same image and settings as the live Cloud Run service.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: convert-iq
+data:
+  MODEL_BACKEND: "cnn"
+  MODEL_VERSION: "cnn-k5-a040-T1.01-40ba3cb5"
+  GCP_PROJECT: "omega-scope-507518-s3"
+  GCP_LOCATION: "us-central1"
+  K_SERVICE: "converter-iq-api-gke"
+  K_REVISION: "gke"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: convert-iq-api
+  namespace: convert-iq
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: convert-iq
+  labels:
+    app: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      serviceAccountName: convert-iq-api
+      containers:
+        - name: api
+          image: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend@sha256:9650b6bab1b9730cc78a05ea51f151d731668cf46c630d6edaa11e3e2aad5254
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: api-config
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 20
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: convert-iq
+spec:
+  type: ClusterIP
+  selector:
+    app: api
+  ports:
+    - port: 8000
+      targetPort: 8080
