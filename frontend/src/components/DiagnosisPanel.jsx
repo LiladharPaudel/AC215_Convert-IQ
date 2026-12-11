@@ -25,6 +25,13 @@ export default function DiagnosisPanel({ result, onReset }) {
     pct >= 90 ? 'High confidence on a known class. Safe to act on without a manual waveform review.'
     : pct >= 70 ? 'Moderate confidence. Worth a quick look at the replay before acting.'
     : 'Low confidence. Treat as a prompt for engineering review, not a diagnosis.'
+  // CNN only: energy-score check (result.ood); null for the rules backend
+  const ood = result.ood
+  const screenNote = result.in_distribution
+    ? 'Amplitudes and shape are in the range the model has seen.'
+    : ood?.flagged
+      ? `The model has seen few signals like this (${Math.round(ood.flagged_fraction * 100)}% of cycles look unusual). Treat the diagnosis with caution and flag this episode for review.`
+      : 'Amplitudes are outside the range the model has seen. Treat the diagnosis with caution and flag this episode for review.'
 
   return (
     <aside className="panel">
@@ -60,11 +67,7 @@ export default function DiagnosisPanel({ result, onReset }) {
         <span className={`dot ${result.in_distribution ? 'ok' : 'warn'}`} />
         <div>
           {result.in_distribution ? 'Signature matches the training distribution.' : 'Signature is outside the training distribution.'}
-          <small>
-            {result.in_distribution
-              ? 'Amplitudes and shape are in the range the model has seen.'
-              : 'Treat the diagnosis with caution and flag this episode for review.'}
-          </small>
+          <small>{screenNote}</small>
         </div>
       </div>
 
@@ -88,6 +91,9 @@ function downloadReport(result) {
     `Verdict: ${verdict.label} (${Math.round(verdict.confidence * 100)}% confidence)`,
     verdict.first_fault_cycle != null ? `First fault cycle: ${verdict.first_fault_cycle + 1}` : 'No fault cycles',
     `In distribution: ${result.in_distribution ? 'yes' : 'no'}`,
+    result.ood
+      ? `OOD check (energy): ${result.ood.flagged ? 'flagged' : 'not flagged'}, ${Math.round(result.ood.flagged_fraction * 100)}% of cycles above threshold`
+      : 'OOD check: not available',
     `Model: ${result.model_version}`,
     '',
     'cycle,rms_a,rms_b,rms_c,unbalance,distortion,label,confidence',

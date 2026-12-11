@@ -24,6 +24,19 @@ describe('DiagnosisPanel', () => {
   it('warns when the episode is out of distribution', () => {
     render(<DiagnosisPanel result={makeResult({ in_distribution: false })} onReset={() => {}} />)
     expect(screen.getByText(/outside the training distribution/)).toBeInTheDocument()
+    expect(screen.getByText(/Amplitudes are outside the range/)).toBeInTheDocument()
+  })
+
+  it('names the OOD energy check as the reason when it flags the episode', () => {
+    const ood = { method: 'energy', threshold: -10.154, flagged_fraction: 0.8, flagged: true, episode_min_fraction: 0.5 }
+    render(<DiagnosisPanel result={makeResult({ in_distribution: false, ood })} onReset={() => {}} />)
+    expect(screen.getByText(/outside the training distribution/)).toBeInTheDocument()
+    expect(screen.getByText(/80% of cycles look unusual/)).toBeInTheDocument()
+  })
+
+  it('keeps the in-distribution message when the OOD check is not available (rules backend)', () => {
+    render(<DiagnosisPanel result={makeResult({ ood: null })} onReset={() => {}} />)
+    expect(screen.getByText(/matches the training distribution/)).toBeInTheDocument()
   })
 
   it('calls onReset from the "Analyse another episode" button and builds a CSV report', () => {

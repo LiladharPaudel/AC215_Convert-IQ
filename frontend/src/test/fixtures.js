@@ -18,6 +18,7 @@ export function makeResult(overrides = {}) {
     cycles,
     waveform: Array.from({ length: 10 }, () => Array.from({ length: 60 }, (_, k) => Math.sin(k / 3) * 2000)),
     in_distribution: true,
+    ood: { method: 'energy', threshold: -10.154, flagged_fraction: 0.1, flagged: false, episode_min_fraction: 0.5 },
     inference_ms: 84.0,
     model_version: 'cnn-k5-a040-T1.14-582389c0',
     model_backend: 'cnn',

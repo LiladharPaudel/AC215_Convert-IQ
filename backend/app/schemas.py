@@ -38,6 +38,20 @@ class EpisodeInfo(BaseModel):
     source: str = "file"        # "file" | "image"
 
 
+class OodInfo(BaseModel):
+    """CNN only: is this episode unlike the data the model was trained on?
+
+    Energy score per cycle, compared with a threshold fit on validation cycles
+    (models/cnn/ood_threshold.json). A screening hint, not a safety alarm.
+    """
+
+    method: str = "energy"
+    threshold: float
+    flagged_fraction: float = Field(ge=0, le=1)  # share of cycles above the threshold
+    flagged: bool                                # more than episode_min_fraction of cycles above it
+    episode_min_fraction: float = 0.5
+
+
 class Verdict(Prediction):
     """Episode-level verdict, aggregated across cycles."""
 
@@ -49,11 +63,12 @@ class PredictResponse(BaseModel):
     verdict: Verdict
     cycles: list[CycleResult]
     waveform: list[list[float]]  # n_cycles x 60, phase-major like the dataset
-    in_distribution: bool
+    in_distribution: bool               # amplitude check passes and, for the CNN, ood.flagged is false
     inference_ms: float
     model_version: str
     model_backend: str = "rules"        # "cnn" | "rules" (MS3)
     taxonomy: str = "rules-v0"          # label set of `label` fields (cnn: converteriq_product_8_including_healthy)
+    ood: OodInfo | None = None          # CNN energy-score check; None for rules or when no threshold is loaded
 
 
 class ModelCard(BaseModel):
