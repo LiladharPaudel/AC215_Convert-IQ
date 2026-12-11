@@ -1,9 +1,17 @@
 """Run from ml/modeling: python -m pytest test_fault_mapping.py test_inference_integration.py -q"""
 import json
+
 import numpy as np
 import pytest
-from inference import asinh_scale, calibrated_softmax, load_temperature, normalize_waveform, predict_context
+
 from fault_mapping import aggregate_probs, load_mapping
+from inference import (
+    asinh_scale,
+    calibrated_softmax,
+    load_temperature,
+    normalize_waveform,
+    predict_context,
+)
 
 
 class FakeLogitsModel:
@@ -48,8 +56,10 @@ def test_input_formats_and_scale():
     np.testing.assert_allclose(x[:, 1], a[20:40])
     np.testing.assert_allclose(x[:, 2], a[40:])
     assert asinh_scale(x[None], np.ones(3)).shape == (1, 20, 3)
-    with pytest.raises(ValueError): normalize_waveform({"waveform": [[float('nan')]*3]*20})
-    with pytest.raises(ValueError): asinh_scale(x[None], np.array([1, 0, 1]))
+    with pytest.raises(ValueError):
+        normalize_waveform({"waveform": [[float('nan')]*3]*20})
+    with pytest.raises(ValueError):
+        asinh_scale(x[None], np.array([1, 0, 1]))
 
 
 def test_temperature_file_validation(tmp_path):
@@ -57,7 +67,8 @@ def test_temperature_file_validation(tmp_path):
     p.write_text(json.dumps({"temperature": 1.1395}))
     assert load_temperature(p) == pytest.approx(1.1395)
     p.write_text(json.dumps({"temperature": -1}))
-    with pytest.raises(ValueError): load_temperature(p)
+    with pytest.raises(ValueError):
+        load_temperature(p)
 
 
 def test_one_hot_48_to_8():

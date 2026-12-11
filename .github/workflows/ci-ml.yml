@@ -23,6 +23,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
 
+      - name: Lint with ruff (same rules as backend, set in ml/pyproject.toml)
+        run: uvx --from "ruff>=0.17.5" ruff check .
+
       - name: Run ML tests with coverage (numpy, scikit-learn and pytest only, no TensorFlow)
         run: |
           uv run --no-project --python 3.11 \

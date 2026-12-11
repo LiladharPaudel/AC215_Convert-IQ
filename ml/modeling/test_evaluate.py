@@ -4,6 +4,7 @@ main() needs TensorFlow and the trained model, so it is not run here.
 """
 import numpy as np
 import pytest
+
 from evaluate import asinh_scale, ece, metrics, softmax
 
 

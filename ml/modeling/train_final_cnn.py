@@ -13,7 +13,6 @@ from tensorflow.keras import layers
 # W&B ADDED: Shared optional run initialization (does not change model math).
 from wandb_tracking import start_run
 
-
 RANDOM_STATE = 42
 NUM_CLASSES = 48
 
