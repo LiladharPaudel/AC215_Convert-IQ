@@ -1,0 +1,53 @@
+# Web frontend on GKE: React app served by nginx; nginx forwards /api/ to the api Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: convert-iq
+  labels:
+    app: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/frontend@sha256:c5787b123026d04c45eea6cda6e8675659cde81d3e95b18d61c9c0f82a24bb92
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: convert-iq
+spec:
+  type: LoadBalancer
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
