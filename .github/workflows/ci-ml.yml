@@ -32,6 +32,12 @@ jobs:
             --with numpy --with scikit-learn --with pytest --with pytest-cov \
             python -m pytest modeling -v --cov --cov-report=term --cov-report=xml
 
+      - name: Coverage summary to job page
+        if: always()
+        run: |
+          echo '## ML coverage (ml/modeling, pytest-cov)' >> "$GITHUB_STEP_SUMMARY"
+          uv run --no-project --python 3.11 --with coverage coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v7
