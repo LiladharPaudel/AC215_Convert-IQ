@@ -217,6 +217,23 @@ Each synthetic dropout zeros one channel across all 20 time steps of the same te
 
 The threshold is used only when its `model_md5` matches the loaded model and its fitted temperature equals the serving temperature; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
 
+**Reproducing the MS5 comparison.** From the project root run
+`python ml/ms5/check_phase_dropout.py --data-dir /path/to/validation-and-test-files`
+in the ML environment. Both scores use the same 48 logits and serving temperature. Each has its own
+95th-percentile validation cutoff. Energy flagged 36,391 / 13,969 / 44,017 of
+57,639 cycles for A / B / C respectively. MSP (1 minus maximum calibrated
+probability) flagged 1,725 / 1,549 / 1,757. On the original cycles the counts
+were 2,877 for Energy and 2,869 for MSP.
+
+**Checking a GKE rollout.** In Logs Explorer, scope to the new API pod and
+container using the resource labels. Filter on
+`resource.type="k8s_container" AND jsonPayload.event="ood_load"`.
+Verify `enabled=true`, the expected calibration temperature and threshold.
+Run the sample request in section 3 against the deployed URL. Check that
+`ood` is populated and that the corresponding `predict` event reports the
+CNN backend and the same OOD flagged fraction. Record the deployed revision,
+pod, timestamp and response alongside the two log events.
+
 #### Episode verdict aggregation
 
 The backend identifies cycles marked `healthy=false`. If faulty cycles account for **at least 10%** of the episode (and at least one cycle), it chooses the **most frequent faulty label** as the verdict. Otherwise it returns the backend's healthy label. The verdict confidence is the mean confidence among cycles selected for that verdict. This is aggregation of predictions, **not a comparison with ground-truth `id_error`**.
