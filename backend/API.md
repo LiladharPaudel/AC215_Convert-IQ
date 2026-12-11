@@ -225,6 +225,29 @@ in the ML environment. Both scores use the same 48 logits and serving temperatur
 probability) flagged 1,725 / 1,549 / 1,757. On the original cycles the counts
 were 2,877 for Energy and 2,869 for MSP.
 
+**Broader stress test.** Append `--stress-report /tmp/ood_results.csv` to the
+command above to reproduce the [per-case results](../ml/ms5/ood_stress_results.csv).
+The 70 transformations cover complete and partial channel loss, frozen readings,
+DC offsets, drift, gain, noise, spikes, clipping, polarity reversal, swapped
+channels, sample lag/hold, injected harmonics and a compound shift. The original
+test set is the control. Each case starts from the same 57,639 cycles. Amplitudes
+expressed in “scale” use the frozen preprocessing scale for the affected channel.
+Noise and spikes use a fixed seed. The scenario strengths are experimental settings.
+
+With clean-input Energy flags at 4.99%, the same detector flagged 55.63–87.69%
+under pairwise channel swaps, 20.52–41.96% under single-sample lag, and 4.20%
+when all channels were multiplied by 1.5. When all three channels were zeroed,
+every input became the same all-zero waveform and both methods flagged zero.
+MSP also exceeded Energy for a negative one-scale C offset (60.61% vs 49.24%).
+A low OOD score therefore cannot establish that a sensor stream is valid.
+
+Percentages use all cycles in each case. For clipping, some inputs already fall
+within the clipping range; `changed_cycles` gives the number actually modified.
+New/lost Energy flags are paired against each original cycle. Scenarios share
+source data. Results describe sensitivity to these transformations; they do not
+estimate detection of unknown physical faults, unseen converter hardware or
+real operating regimes. Those require separately sourced and labeled evaluations.
+
 **Checking a GKE rollout.** In Logs Explorer, scope to the new API pod and
 container using the resource labels. Filter on
 `resource.type="k8s_container" AND jsonPayload.event="ood_load"`.

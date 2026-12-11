@@ -1,5 +1,6 @@
-"""Replay the MS5 cycle-level Energy/MSP comparison for the frozen PR #33 CNN."""
+"""Evaluate cycle-level Energy and MSP under synthetic waveform shifts for the frozen PR #33 CNN."""
 import argparse
+import csv
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from inference import asinh_scale, energy_score, get_logits_model, load_temperat
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--stress-report", type=Path, help="run the full synthetic suite and save per-case results")
     args = parser.parse_args()
     bundle = ROOT / "models/cnn"
     model = bundle / "final_cnn_k5_alpha040.keras"
@@ -38,6 +40,24 @@ def main():
     test = load_cycles(args.data_dir / "X_test.npy")
     energy_limit, msp_limit = np.percentile(scores(validation), 95, axis=1)
     print(f"Validation cutoffs: Energy={energy_limit:.9f}, MSP={msp_limit:.9f}")
+    if args.stress_report:
+        from waveform_shifts import stress_cases
+
+        with args.stress_report.open("w", newline="") as output:
+            writer = csv.writer(output, lineterminator="\n")
+            writer.writerow(["case", "cycles", "changed_cycles", "energy_flags", "msp_flags",
+                             "energy_pct", "msp_pct", "energy_new_flags", "energy_lost_flags"])
+            for name, cycles in stress_cases(test, scale):
+                energy, msp = scores(cycles)
+                flags = energy > energy_limit
+                if name == "original":
+                    original = flags.copy()
+                changed = np.any(cycles != test, axis=(1, 2))
+                msp_flags = msp > msp_limit
+                writer.writerow([name, len(test), changed.sum(), flags.sum(), msp_flags.sum(),
+                                 round(100 * flags.mean(), 4), round(100 * msp_flags.mean(), 4),
+                                 (flags & ~original).sum(), (~flags & original).sum()])
+        return
     print("scenario,cycles,energy_flags,msp_flags")
     for channel, label in enumerate(("A", "B", "C", "original")):
         cycles = test.copy()
