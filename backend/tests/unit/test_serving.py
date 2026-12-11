@@ -188,7 +188,93 @@ def test_real_cnn_artifact(monkeypatch):
     )
     assert all(0 <= fault_id < 48 for _, fault_id in out)
 
+    # OOD threshold next to the model is loaded, and a real healthy episode is not flagged
+    assert backend.ood_threshold is not None
+    assert backend.ood_threshold["model_version"] == metadata["model_version"]
+    _, ood = backend.predict_with_ood(_episode("real_candidates/episode_healthy.json"))
+    assert ood is not None and ood.flagged is False
+
     logging.getLogger(__name__).info(
         "Real Vertex CNN test passed: %s",
         backend.version,
     )
+
+
+# ---------------------------------------------------------------- OOD energy check (MS4 TF feedback)
+
+def _ood_cfg(threshold, min_fraction=0.5):
+    return {"method": "energy", "threshold": threshold, "episode_min_fraction": min_fraction}
+
+
+def test_ood_fraction_matches_energy_formula():
+    ep = _episode()
+    model = FakeLogitsModel(seed=5)
+    energy = inference.energy_score(model.predict(inference.asinh_scale(serving.episode_to_cycles(ep), SCALE)), T)
+    threshold = float(np.median(energy))
+    out, ood = _cnn_with(model, _ood_cfg(threshold)).predict_with_ood(ep)
+    assert len(out) == len(ep) and model.calls == 2                # one pass here, one above for the check
+    assert ood.flagged_fraction == pytest.approx(np.mean(energy > threshold), abs=1e-4)
+    assert ood.threshold == threshold and ood.method == "energy"
+
+
+def test_ood_flag_needs_more_than_the_minimum_fraction():
+    ep = _episode()
+    assert _cnn_with(FakeLogitsModel(), _ood_cfg(-1e9)).predict_with_ood(ep)[1].flagged is True
+    assert _cnn_with(FakeLogitsModel(), _ood_cfg(1e9)).predict_with_ood(ep)[1].flagged is False
+    all_above = _cnn_with(FakeLogitsModel(), _ood_cfg(-1e9, min_fraction=0.99)).predict_with_ood(ep)[1]
+    assert all_above.flagged_fraction == 1.0 and all_above.flagged is True
+
+
+def test_ood_is_none_without_threshold_and_for_rules():
+    ep = _episode()
+    assert _cnn().predict_with_ood(ep)[1] is None
+    out, ood = serving.RulesBackend().predict_with_ood(ep)
+    assert ood is None and len(out) == len(ep)
+
+
+def test_load_ood_threshold_checks_the_model_file(tmp_path, capsys):
+    from app import observability as obs
+    obs.configure_logging()
+    model_file = tmp_path / "model.keras"
+    model_file.write_bytes(b"weights")
+    cfg_file = tmp_path / "ood_threshold.json"
+
+    assert serving.load_ood_threshold(cfg_file, model_file) is None          # missing file
+    cfg_file.write_text(json.dumps({**_ood_cfg(-10.0), "model_md5": "0" * 32}))
+    assert serving.load_ood_threshold(cfg_file, model_file) is None          # made for another model
+    cfg_file.write_text(json.dumps({**_ood_cfg(-10.0), "model_md5": serving._md5(model_file)}))
+    assert serving.load_ood_threshold(cfg_file, model_file)["threshold"] == -10.0
+
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if '"ood_load"' in line]
+    assert [e["enabled"] for e in events] == [False, False, True]
+    assert events[0]["severity"] == "WARNING" and "model_md5" in events[1]["reason"]
+
+
+def test_api_reports_ood_and_combines_it_with_in_distribution(monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app import observability as obs
+    obs.configure_logging()
+    client = TestClient(main.app)
+    f = DATA / "episode_phase_c_open.json"
+    files = {"file": (f.name, f.read_bytes(), "application/json")}
+
+    monkeypatch.setattr(main, "BACKEND", _cnn_with(FakeLogitsModel(), _ood_cfg(-1e9)))
+    body = client.post("/api/predict", files=files).json()
+    assert body["ood"]["flagged"] is True and body["ood"]["flagged_fraction"] == 1.0
+    assert body["in_distribution"] is False                            # amplitude is fine, OOD says no
+    ev = [json.loads(line) for line in capsys.readouterr().out.splitlines() if '"event": "predict"' in line][-1]
+    assert ev["ood_flagged"] is True and ev["amplitude_ok"] is True and ev["in_distribution"] is False
+
+    monkeypatch.setattr(main, "BACKEND", _cnn_with(FakeLogitsModel(), _ood_cfg(1e9)))
+    body = client.post("/api/predict", files=files).json()
+    assert body["ood"]["flagged"] is False and body["in_distribution"] is True
+
+    monkeypatch.setattr(main, "BACKEND", serving.RulesBackend())
+    body = client.post("/api/predict", files=files).json()
+    assert body["ood"] is None and body["in_distribution"] is True
+
+
+def _cnn_with(model, ood_cfg):
+    return serving.CnnBackend(model, SCALE, T, MAPPING, version="cnn-test", ood_threshold=ood_cfg)

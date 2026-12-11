@@ -1,7 +1,9 @@
 """ConverterIQ 48-way CNN -> 8 product-category probability aggregation."""
 from __future__ import annotations
+
 import json
 from pathlib import Path
+
 import numpy as np
 
 DEFAULT_MAPPING = Path(__file__).with_name("fault_mapping.json")

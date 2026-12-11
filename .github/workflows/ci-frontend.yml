@@ -17,7 +17,10 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Unit tests with coverage (fails below 50%)
-        run: npm run test:coverage 2>&1 | tee coverage-summary.txt
+        # pipefail: without it the step takes tee's exit code, so failing tests would not fail CI
+        run: |
+          set -o pipefail
+          npm run test:coverage 2>&1 | tee coverage-summary.txt
       - name: Build
         run: npm run build
       - name: Coverage summary to job page

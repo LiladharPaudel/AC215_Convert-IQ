@@ -70,7 +70,7 @@ async def predict(file: UploadFile = File(...)):
     t0 = time.perf_counter()
     cycles: list[CycleResult] = []
     preds = []
-    outputs = BACKEND.predict_episode(episode)  # CNN: one batched forward pass for all cycles
+    outputs, ood = BACKEND.predict_with_ood(episode)  # CNN: one batched forward pass for all cycles
     for i, (cyc, (p, fault_id)) in enumerate(zip(episode, outputs)):
         preds.append(p)
         r = F.rms(cyc)
@@ -88,9 +88,14 @@ async def predict(file: UploadFile = File(...)):
         )
     ms = (time.perf_counter() - t0) * 1000
     verdict = _aggregate(preds, BACKEND.healthy_label)
+    amplitude_ok = in_distribution(episode)
+    in_dist = amplitude_ok and not (ood is not None and ood.flagged)
     log_event("predict", label=verdict.label, confidence=verdict.confidence, healthy=verdict.healthy,
               first_fault_cycle=verdict.first_fault_cycle, n_cycles=len(episode),
-              in_distribution=in_distribution(episode), inference_ms=round(ms, 2),
+              in_distribution=in_dist, amplitude_ok=amplitude_ok,
+              ood_flagged=None if ood is None else ood.flagged,
+              ood_fraction=None if ood is None else ood.flagged_fraction,
+              inference_ms=round(ms, 2),
               model_version=BACKEND.version, model_backend=BACKEND.name,
               filename=file.filename or "upload")
 
@@ -99,11 +104,12 @@ async def predict(file: UploadFile = File(...)):
         verdict=verdict,
         cycles=cycles,
         waveform=np.round(episode, 2).tolist(),
-        in_distribution=in_distribution(episode),
+        in_distribution=in_dist,
         inference_ms=round(ms, 2),
         model_version=BACKEND.version,
         model_backend=BACKEND.name,
         taxonomy=BACKEND.taxonomy,
+        ood=ood,
     )
 
 

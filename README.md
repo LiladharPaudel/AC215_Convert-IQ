@@ -2,13 +2,14 @@
 
 **Group:** Convert-IQ  ·  **Team:** Ching Chiu, Wenwen Yi, Liladhar Paudel  ·  **Course:** AC215 Fall 2026
 
+[![CI](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/workflows/ci.yml/badge.svg?branch=milestone4)](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/workflows/ci.yml?query=branch%3Amilestone4)
 
 AI-powered fault diagnosis for grid-connected power converters.
 An engineer uploads a recorded episode of three-phase current (or, later, a
 photo of the scope) and gets back a diagnosis, a confidence score and an
 interactive replay of the waveform.
 
-> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). PRs #18, #19 and #17 are merged; the integrated `milestone4` CI run is green ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46779686650)).
+> **Milestone 4 (due Dec 1, 2026).** The MS4 model-integration branch serves the Vertex AI-trained `fine-leaf-3` CNN locally without cloud credentials, and Cloud Run was upgraded on November 28. Current verified model: `cnn-k5-a040-T1.01-40ba3cb5`. Local startup on Apple Silicon uses the AMD64 Compose override. The rules backend is an explicit option or a CNN load-time fallback, with a visible UI warning. See the [design](docs/DESIGN.md), [manual tests](docs/TESTING.md), and [deployment guide](mlops/README_DEPLOY.md). PRs #18, #19 and #17 are merged; the last verified `milestone4` CI run before this README update is green ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902)).
 
 ```
 AC215_Convert-IQ/
@@ -47,7 +48,9 @@ The executable ML workflow uses Python scripts under `ml/src/` and
 
 ## Milestone 4: architecture, CI, and evidence
 
-**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)), Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)), the model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are all merged into `milestone4`. Final integrated CI: all eight jobs green ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46779686650)). Cloud Run deployment is verified.
+**Presentation:** [Milestone 4 presentation (PDF)](docs/ConverterIQ_Milestone_4_Presentation.pdf).
+
+**Integration status (Dec 1, 2026):** Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)), Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)), the model integration ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), ML helper tests ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)) and Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)) are all merged into `milestone4`. Last verified CI before the final README update (commit `04fcf2c`): all eight jobs green ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902)). Cloud Run deployment is verified.
 
 **Architecture:** React/Vite frontend (5173) → Nginx `/api` proxy → FastAPI (8000) → calibrated CNN, with separate local ChromaDB (8001) and optional Vertex AI RAG. Cloud Run hosts the backend with an embedded Chroma index. The UI displays an amber rules-backend notice and keeps History in memory only. Photo ingestion is not implemented (HTTP 501). See [DESIGN.md](docs/DESIGN.md).
 
@@ -208,7 +211,7 @@ Follow [manual testing instructions](docs/TESTING.md) for all commands, dependen
 | Artifact validation | 8 passed (included in Backend count) | Not counted as runtime coverage |
 | Real CNN | 1 passed (included in Backend count) | Actual Vertex weights loaded |
 | Live API | 12 passed separately in each of four environments | Integration, not unit coverage |
-| Playwright E2E | 7 passed | Green in the final integrated `milestone4` run ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46779686650)) |
+| Playwright E2E | 7 passed | Green in the last verified `milestone4` run before the final README update ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902)) |
 
 The 12 live-only skips require an active API and were verified separately. Lightweight CI also skips the TensorFlow-specific test. Earlier PR #17 and #18 revisions passed all 16 checks, including E2E; PR #19 reports all eight workflow jobs green. Verify the latest revisions and the final integrated `milestone4` run separately. Coverage is scoped to measured source files; the MS4 calibration script and shell build script are not included in these percentages. See [testing evidence](ml/results/ms4/vertex-fine-leaf-3/testing_verification.json).
 
@@ -521,3 +524,13 @@ response. Retraining stays a separate, manual job. See `ml/README.md`, "Deployme
 4. User-ready interface + screening, photo ingestion — Nov 22
 5. Deployment-ready local stack, tests, CI, design documentation — Dec 1  ← MS4
 6. Kubernetes deployment + showcase — Dec 10
+
+## Who did what
+
+Some earlier commits on this branch carry the placeholder author `Your Name <you@example.com>`. These were attributed to Ching Chiu in the team's MS4 author-attribution update. The repository's `.mailmap` normalizes the recorded author identities for `git log` and `git shortlog` without rewriting commit history. The following summarizes contributions by area, distinguishing initial infrastructure from subsequent model promotion.
+
+- **Ching Chiu** (platform, frontend and integration): DVC setup and pipeline stages, Vertex AI custom job and KFP pipeline, W&B wiring, structured logging and Cloud Monitoring, MS3 evidence and README; MS4 Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)): ESLint and Vitest tests, Playwright end-to-end tests, rules-fallback notice, `ci-frontend.yml`, `ci-e2e.yml`, web image build, frontend demo, MS4 PR integration and fresh-clone verification; presentations and study materials.
+- **Liladhar Paudel** (deployment infrastructure, backend and CI): initial Cloud Run deployment infrastructure, `serving.py` and API documentation; MS4 Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)): Ruff, backend unit and integration tests, coverage, fresh-clone Docker Compose setup, `ci.yml`, `ci-backend.yml`, `ci-ml.yml`, `ci-build.yml`, initial local CNN integration, live API tests and RAG timeouts/retries/logging; ML helper tests and coverage improvements ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)).
+- **Wenwen Yi** (model development, reliability, model promotion and documentation): model development, calibration, 48-to-8 fault mapping, offline OOD study, W&B instrumentation and real sample episodes; MS4 Vertex-trained `fine-leaf-3` model integration and promotion ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), including validation-only temperature refitting without CNN retraining, DVC packaging and serving metadata, artifact provenance and checksum verification, Vertex artifact validation and real-model regression verification, and Cloud Run promotion to revision `converter-iq-api-00003-fah`; MS4 Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)), including `docs/DESIGN.md`, `docs/TESTING.md`, `docs/PROJECT_LINKS.md`, README updates, obsolete notebook cleanup, Decision Tree/Random Forest baseline reruns, retrospective CNN evaluation using saved logits, W&B tracking, model/data verification and model-comparison evidence; review and approval of PR #19; final README CI and presentation-link updates ([PR #25](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/25)).
+
+These contributions describe completed MS4 work; they do not imply that the CNN was retrained during MS4 or that every shared component was developed by only one person.

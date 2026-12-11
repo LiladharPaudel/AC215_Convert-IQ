@@ -7,6 +7,7 @@ import json
 
 import numpy as np
 import pytest
+
 from fault_mapping import aggregate_probs, load_mapping
 from inference import (
     asinh_scale,

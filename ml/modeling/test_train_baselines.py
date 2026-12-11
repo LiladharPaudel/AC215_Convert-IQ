@@ -7,8 +7,9 @@ import sys
 
 import numpy as np
 import pytest
-import train_baselines
 from sklearn.dummy import DummyClassifier
+
+import train_baselines
 
 
 class FakeRun:

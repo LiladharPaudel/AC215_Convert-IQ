@@ -23,11 +23,20 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
 
+      - name: Lint with ruff (same rules as backend, set in ml/pyproject.toml)
+        run: uvx --from "ruff>=0.17.5" ruff check .
+
       - name: Run ML tests with coverage (numpy, scikit-learn and pytest only, no TensorFlow)
         run: |
           uv run --no-project --python 3.11 \
             --with numpy --with scikit-learn --with pytest --with pytest-cov \
             python -m pytest modeling -v --cov --cov-report=term --cov-report=xml
+
+      - name: Coverage summary to job page
+        if: always()
+        run: |
+          echo '## ML coverage (ml/modeling, pytest-cov)' >> "$GITHUB_STEP_SUMMARY"
+          uv run --no-project --python 3.11 --with coverage coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Upload coverage report
         if: always()

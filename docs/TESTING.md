@@ -34,7 +34,7 @@ Unit tests check isolated functions and components. Integration tests check inte
 | Live API | 12/12 passed in each tested environment | Local Compose, local Cloud Run image, tagged cloud candidate, production URL |
 | Local/cloud predictions | Eight sample episodes matched | Episode labels, cycle labels, fault IDs and returned episode confidence; maximum confidence difference 0.0 |
 | Cloud RAG | Candidate request passed | Five retrieved passages, successful embedding and generation logs; production index status checked after promotion |
-| Browser E2E | Seven passed | Green in the final integrated `milestone4` CI run ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46779686650)) |
+| Browser E2E | Seven passed | Green in the final integrated `milestone4` CI run ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902)) |
 
 The [official MS4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/) set a minimum 50% coverage for API/backend and require manual test instructions. This project additionally enforces 50% for ML modeling and for each frontend coverage metric. The local TensorFlow-enabled Backend result differs from lightweight CI: PR #18 reported 95 passed / 13 skipped without TensorFlow. PR #19 increased ML coverage from 52.39% to 68.73%.
 
@@ -276,6 +276,69 @@ flowchart TD
 ```
 
 Five reusable workflows expand into eight jobs. Backend lightweight coverage precedes live API tests; E2E depends on frontend. The image matrix independently builds and smoke-checks ML, API and web. The E2E workflow's legacy step label saying rules backend is not the runtime setting; Compose selects CNN. In the final submitted branch, inspect all jobs on [GitHub Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions). Download `backend-coverage`, `ml-coverage`, `frontend-coverage`, and `playwright-report` from the corresponding run. These artifacts are from CI; the local XML reports and JSON summaries are a separate evidence source. Confirm the real CNN live tests did not skip and record the final integrated commit and run link before submission.
+
+### 8.1 Find coverage in GitHub Actions (submitted MS4 revision)
+
+The Canvas submission is [`1ccebb3`](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/1ccebb3bb8ce0d19d994797c43a6be839a62bf10). Its [push CI run 47217281649](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) completed successfully, as verified by `gh run list` on December 6, 2026. The [pull-request event run 47217290117](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217290117) also completed successfully for the same reported head SHA. Use the **push run** as the submission evidence. These links are pinned to the submitted revision, not to future documentation commits.
+
+1. Open the [submitted CI run Summary](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) and confirm the commit SHA, event (`push`) and successful conclusion. The run overview lists the expanded jobs; select the relevant job to inspect its steps.
+2. For backend, open **backend / Lint and test (backend)** and expand **Run tests with coverage**. Read the pytest totals, coverage `TOTAL` and missing-line column. The backend workflow prints the report to the job log and uploads XML; it does not write a custom coverage table to `$GITHUB_STEP_SUMMARY`.
+3. For ML, open **ml / Unit tests (ml/modeling)** and expand **Run ML tests with coverage (numpy, scikit-learn and pytest only, no TensorFlow)**. Inspect the test totals and coverage report. This workflow also prints coverage to the log and uploads XML, rather than generating a custom job summary table.
+4. For frontend, open **frontend / frontend**. Inspect the **Frontend coverage (vitest, v8)** table on the run/job summary and the **Unit tests with coverage (fails below 50%)** step log. The **Coverage summary to job page** step appends the extracted table to `$GITHUB_STEP_SUMMARY` using `coverage-summary.txt`.
+5. Return to the run Summary and find the Artifacts section. Download the relevant report while it is retained. Artifacts may expire; if a report is unavailable, consult retained logs or reproduce the checks using sections 3–6. Do not describe an expected result as an observed result.
+
+| Suite | Coverage reference from section 2 | Scope / minimum | Downloadable artifact | Workflow |
+|---|---|---|---|---|
+| Backend | 94.91% (lightweight CI); 95.80% (separate local TF run) | `app`, statements; 50% | `backend-coverage`: `backend/coverage.xml` | [ci-backend.yml](../.github/workflows/ci-backend.yml) |
+| ML | 68.73% | `modeling`, excluding test files; 50% | `ml-coverage`: `ml/coverage.xml` | [ci-ml.yml](../.github/workflows/ci-ml.yml) |
+| Frontend | 97.41% statements/lines; 89.01% branches; 70.83% functions | Configured `src` scope; 50% for each of four metrics | `frontend-coverage`: `frontend/coverage/` (HTML, LCOV); 14-day retention | [ci-frontend.yml](../.github/workflows/ci-frontend.yml) |
+| Browser E2E | Seven passing cases (section 2) | Browser flows, not a source-coverage measurement | `playwright-report` | [ci-e2e.yml](../.github/workflows/ci-e2e.yml) |
+
+The numerical references above are the measured results already documented in section 2; the success status of the submitted run was verified separately. Inspect that run's logs/artifacts to confirm its exact test counts and coverage; no new coverage values are asserted here.
+
+Optional GitHub CLI navigation from the repository root (read-only, authenticated):
+
+```bash
+gh run view 47217281649 --json headSha,event,status,conclusion,jobs
+gh run view 47217281649 --web
+# Download only the available coverage artifacts to a separate temporary directory.
+REPORT_DIR="$(mktemp -d)"
+gh run download 47217281649 -n backend-coverage -n ml-coverage -n frontend-coverage -D "$REPORT_DIR"
+find "$REPORT_DIR" -type f
+```
+
+**Interpretation and gates:** pytest-cov measures executed statements within the selected Python source scope; missed statements reduce coverage. Vitest/V8 reports statements, branches, functions and lines separately. A skipped test has not executed its assertions; a passing test does not imply all code paths were exercised. Backend uses `--cov-fail-under=50` in its workflow; ML uses `fail_under = 50` in [ml/pyproject.toml](../ml/pyproject.toml); frontend uses `thresholds` in [frontend/vite.config.js](../frontend/vite.config.js). Each threshold is intended to fail the corresponding test command when unmet. The frontend CI uses `tee` to capture output, so propagation of a failing test command through that pipeline depends on shell pipeline failure handling; verify this when changing the workflow. Coverage is neither classification accuracy nor evidence that full CNN training was tested. The 50% API/backend minimum is the course requirement; the project additionally configures ML and frontend minimums.
+
+### 8.2 Linting configuration and CI execution
+
+Linting performs static code checks before runtime tests. It is distinct from formatting, unit tests, coverage and model evaluation. The submitted revision (`1ccebb3`) uses two linters. This section documents that baseline. Separate post-review branches contain proposed ML Ruff, CI path-filter and coverage summary improvements that have not yet been merged.
+
+| Component | Configuration and enabled checks | CI execution |
+|---|---|---|
+| Backend (Python) | [backend/pyproject.toml](../backend/pyproject.toml), `[tool.ruff.lint]`, `select = ["E4", "E7", "E9", "F", "I"]`: selected pycodestyle import/statement/runtime-related errors, Pyflakes checks (e.g. undefined names and unused imports), and import ordering. Ruff is a dev dependency. | [ci-backend.yml](../.github/workflows/ci-backend.yml): working directory `backend`, `uv sync --locked`, then `uv run ruff check .`, before pytest. Lint violations make the lint command fail. |
+| Frontend (JavaScript/React) | [frontend/eslint.config.js](../frontend/eslint.config.js): ESLint recommended rules plus React and React Hooks recommended rules, ECMAScript 2022 modules/JSX, browser/Node globals and Vitest globals in test files. Unused variables/arguments are errors except names starting with `_`; unknown React properties are errors except `capture`; `react/react-in-jsx-scope` and `react/prop-types` are disabled. Build, dependency, coverage and test-report directories are ignored. | [frontend/package.json](../frontend/package.json): `lint` runs `eslint . --max-warnings 0`. [ci-frontend.yml](../.github/workflows/ci-frontend.yml) installs locked dependencies with `npm ci`, runs `npm run lint`, then tests and build. Warnings as well as errors can fail lint. |
+| ML (Python) | [ml/pyproject.toml](../ml/pyproject.toml) currently configures coverage, not Ruff. | [ci-ml.yml](../.github/workflows/ci-ml.yml) runs lightweight pytest with NumPy/scikit-learn, without TensorFlow. Adding ML Ruff is a follow-up recommendation, not an implemented MS4 feature. |
+
+Reproduce lint locally without training, Docker or cloud credentials (from the repository root):
+
+```bash
+(cd backend && uv sync --locked && uv run --locked ruff check .)
+(cd frontend && npm ci && npm run lint)
+```
+
+For CI evidence, open the [submitted run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649), select the backend or frontend lint/test job, and expand **Lint with ruff** or **Lint**, respectively. Inspect the configuration files alongside the commands to understand which rules are active. The top-level [ci.yml](../.github/workflows/ci.yml) invokes the reusable workflows on push and pull request without path filters at this revision. Component-aware triggering is a separate follow-up improvement.
+
+### 8.3 Shared technical review checklist (post-meeting)
+
+Each team member should perform these checks, not merely read the reported percentages:
+
+- [ ] Open the submitted CI run, verify its SHA and identify the eight expanded jobs.
+- [ ] Locate frontend coverage in the summary and backend/ML coverage in job logs or artifacts; explain the coverage scope, minimum and skipped tests.
+- [ ] Open Ruff and ESLint configurations; explain at least one enabled rule family, the lint commands and why a violation fails CI.
+- [ ] Reproduce the lint commands locally and locate the manual testing commands in sections 3–6.
+- [ ] Trace the [end-to-end data flow](DESIGN.md#32-end-to-end-data-flow), distinguishing offline training/versioning from online inference.
+
+These checks provide a common study reference; completion is individual and is not asserted by this documentation update.
 
 ## 9. Uncovered code and limitations
 

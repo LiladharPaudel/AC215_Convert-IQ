@@ -10,16 +10,34 @@ Status updated December 1, 2026. The model integration branch has been deployed;
 | Section A | [PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15) | Backend, CI, RAG robustness |
 | Section B | [PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16) | Frontend, E2E, fallback notice |
 | Section C | [PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17) | Design, testing, README and links |
+| Milestone 4 presentation | [ConverterIQ_Milestone_4_Presentation.pdf](ConverterIQ_Milestone_4_Presentation.pdf) | Slides for the MS4 presentation |
 | Model integration | [PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) | New CNN, calibration, deployment and tests |
 | ML helper tests | [PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19), [CI run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46609237113) | 50 ML tests, 68.73% coverage; `train_final_cnn.py` 62% (fake TensorFlow) |
 | Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
 | Testing/evidence | [a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b) | Eight new artifact tests, real CNN test, deployment/test evidence |
 | GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Final integrated run link to be added after merge; download coverage and Playwright reports |
-| Final integrated CI | [milestone4 run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46779686650) | All eight jobs green after PRs #15–#19 merged |
+| Final integrated CI | [milestone4 run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902) | All eight jobs green after PRs #15–#19 merged |
 | Historical CI | [Section A run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/45308486026) | Not final integrated CI |
 | Section B demo | [Vidyard](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) | Historical frontend-to-API demo, before Vertex promotion |
 | Design / testing | [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) | Architecture, diagrams, manual commands and coverage scope |
 | Deployment guide | [README_DEPLOY.md](../mlops/README_DEPLOY.md) | Current build, deployment, verification and rollback |
+
+## MS4 post-meeting technical reference (December 6, 2026)
+
+| Resource | Link | Purpose |
+|---|---|---|
+| Canvas submission | [`1ccebb3`](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/1ccebb3bb8ce0d19d994797c43a6be839a62bf10) | Original submitted revision, unchanged by this follow-up |
+| Submitted commit CI | [Push run 47217281649](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) | Verified successful push run for the submitted SHA; open Summary, jobs and available artifacts |
+| End-to-end data flow | [DESIGN.md §3.2](DESIGN.md#32-end-to-end-data-flow) | Raw ingestion, preprocessing, DVC, training, model promotion, API and UI |
+| Coverage navigation | [TESTING.md §8.1](TESTING.md#81-find-coverage-in-github-actions-submitted-ms4-revision) | Frontend summary; backend and ML logs; downloadable reports and gates |
+| Linting guide | [TESTING.md §8.2](TESTING.md#82-linting-configuration-and-ci-execution) | Commands, configuration and CI behavior |
+| Backend lint | [Ruff configuration](../backend/pyproject.toml) · [Backend workflow](../.github/workflows/ci-backend.yml) | Selected Python lint rules and pytest coverage command |
+| Frontend lint and coverage | [ESLint configuration](../frontend/eslint.config.js) · [npm scripts](../frontend/package.json) · [Vite configuration](../frontend/vite.config.js) · [Frontend workflow](../.github/workflows/ci-frontend.yml) | React/JS lint rules, zero warnings, V8 coverage thresholds and job summary |
+| ML coverage | [ML configuration](../ml/pyproject.toml) · [ML workflow](../.github/workflows/ci-ml.yml) | Modeling coverage scope and 50% floor; ML Ruff absent in submitted revision; separate follow-up branch available |
+| CI entry point | [ci.yml](../.github/workflows/ci.yml) | Reusable workflows, push/pull-request triggers; path filters absent in submitted revision; separate follow-up branch available |
+| Team technical review | [TESTING.md §8.3](TESTING.md#83-shared-technical-review-checklist-post-meeting) | Individual walkthrough of coverage, linting and data flow |
+
+Earlier CI links and historical experimental evidence below remain as recorded. The submitted commit's CI run above is distinct from earlier integrated runs and subsequent documentation-only runs.
 
 ## W&B / Vertex AI / DVC provenance
 

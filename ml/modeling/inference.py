@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+
 from fault_mapping import aggregate_probs, load_mapping
 
 
@@ -81,6 +82,24 @@ def calibrated_softmax(logits: np.ndarray, temperature: float) -> np.ndarray:
     scaled -= np.max(scaled)  # stable softmax
     p = np.exp(scaled)
     return p / np.sum(p)
+
+
+def energy_score(logits: np.ndarray, temperature: float) -> np.ndarray:
+    """OOD energy score: -T * logsumexp(logits / T). Larger means more unusual.
+
+    Accepts one cycle (48,) or a batch (N,48); returns a float or an (N,) array.
+    Compared with the threshold in models/cnn/ood_threshold.json (fit on validation
+    cycles by ml/ms4/fit_ood_threshold.py). A screening hint, not a safety alarm.
+    """
+    z = np.asarray(logits, dtype=np.float64)
+    if z.ndim not in (1, 2) or z.shape[-1] != 48 or not np.isfinite(z).all():
+        raise ValueError("Expected finite logits with shape (48,) or (N,48)")
+    if not np.isfinite(temperature) or temperature <= 0:
+        raise ValueError("Temperature must be positive and finite")
+    s = z / temperature
+    m = np.max(s, axis=-1)
+    lse = m + np.log(np.sum(np.exp(s - m[..., None]), axis=-1))
+    return -temperature * lse
 
 
 def get_logits_model(model):

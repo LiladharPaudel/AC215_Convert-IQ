@@ -6,6 +6,7 @@ import sys
 import types
 
 import pytest
+
 from wandb_tracking import start_run
 
 WANDB_VARS = ["WANDB_ENABLED", "WANDB_MODE", "WANDB_API_KEY",
