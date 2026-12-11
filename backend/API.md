@@ -239,7 +239,7 @@ under pairwise channel swaps, 20.52–41.96% under single-sample lag, and 4.20%
 when all channels were multiplied by 1.5. When all three channels were zeroed,
 every input became the same all-zero waveform and both methods flagged zero.
 MSP also exceeded Energy for a negative one-scale C offset (60.61% vs 49.24%).
-A low OOD score therefore cannot establish that a sensor stream is valid.
+The upload validator now returns HTTP 422 before inference when all three phases are exactly zero throughout the analyzed episode. A zero cycle within an otherwise nonzero episode remains valid input. The stress results above describe the scores of the CNN itself.
 
 Percentages use all cycles in each case. For clipping, some inputs already fall
 within the clipping range; `changed_cycles` gives the number actually modified.

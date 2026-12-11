@@ -45,6 +45,8 @@ def parse_episode(filename: str, raw: bytes) -> np.ndarray:
     arr = np.asarray(rows[:MAX_CYCLES], dtype=float)
     if not np.isfinite(arr).all():
         raise ParseError("The file contains non-numeric or infinite values.")
+    if not np.any(arr):
+        raise ParseError("All three phases are zero throughout the analyzed episode; no signal to classify.")
     return arr
 
 
