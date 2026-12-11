@@ -110,6 +110,90 @@ flowchart LR
 | Optional Chroma + Vertex RAG | Retrieve source passages before Gemini generates explanations | External model latency/auth can fail; prediction should remain usable |
 | Separate CI jobs and coverage gates (course API minimum 50%; project also gates ML and frontend) | Make builds, lint and tests inspectable by component | Coverage is not proof of model correctness or reliability |
 
+### 3.2 End-to-end data flow
+
+Added following the MS4 technical review (December 6, 2026). This consolidated data flow diagram connects offline dataset preparation and model development to online application inference. Solid arrows represent data or artifact movement; dashed arrows indicate versioning, tracking or operational relationships. The local DVC pipeline and the historical Vertex AI training path are distinct execution paths, not consecutive training steps.
+
+```mermaid
+flowchart TD
+    subgraph Offline["Offline: dataset preparation and model development"]
+        Raw["Zenodo raw JSON: id_mea_2.json<br/>timestamp, id_error, mea_value"] --> Prep["Stream records; reconstruct label runs<br/>and experiment blocks"]
+        Prep --> Split["Stratified block split 70/15/15<br/>healthy-only blocks in train; leakage check"]
+        Split --> Filter["Saturation filter after split<br/>reshape 60 values to 20 x 3"]
+        Filter --> TrainData["X_train / y_train<br/>training-derived channel_scale.npy"]
+        Filter --> ValData["X_val / y_val"]
+        Filter --> TestData["X_test / y_test"]
+        Filter --> Manifests["Split/model manifests<br/>preprocess summary"]
+        DVC["DVC stages, lock and cache<br/>GCS remote: push / pull"] -. versioned raw data .-> Raw
+        TrainData -. tracked arrays and scale .-> DVC
+        ValData -. tracked arrays .-> DVC
+        TestData -. tracked arrays .-> DVC
+        Manifests -. tracked manifests .-> DVC
+        TrainData --> LocalTrain["DVC train stage: asinh + local CNN"]
+        ValData --> LocalTrain
+        LocalTrain --> LocalEval["DVC evaluate stage"]
+        TrainData --> LocalEval
+        TestData --> LocalEval
+        TrainData --> Staging["GCS staging: processed arrays and scale"]
+        ValData --> Staging
+        Staging --> Vertex["MS3 Vertex AI training<br/>fine-leaf-3: asinh + 1D-CNN"]
+        Vertex --> Artifact["Selected CNN weights<br/>GCS and W&B artifact byte match"]
+        Vertex -. experiment tracking .-> WB["W&B runs and metrics"]
+        TrainData --> Baselines["DT / RF baseline workflow<br/>train and evaluate"]
+        ValData --> Baselines
+        TestData --> Baselines
+        Baselines --> Compare["MS4 retrospective model comparison<br/>after deployment"]
+        Artifact --> ValLogits["Export validation logits"]
+        Artifact --> TestLogits["Export held-out test logits"]
+        TrainData --> ValLogits
+        TrainData --> TestLogits
+        ValData --> ValLogits
+        TestData --> TestLogits
+        ValLogits --> Cal["Fit T on validation logits only<br/>T = 1.0121313057324515"]
+        TestLogits --> Eval["Held-out CNN evaluation"]
+        Cal --> Eval
+        Eval --> Compare
+        Compare -. retrospective evaluation logging .-> WB
+        Artifact --> Package["Promoted serving package<br/>CNN, channel scales, temperature"]
+        TrainData --> Package
+        Cal --> Package
+        Eval -. evaluation evidence .-> Package
+        Package --> Pointer["Separate DVC pointer<br/>vertex-fine-leaf-3.dvc"]
+        Pointer -. verified copy and checksums .-> Model["models/cnn/ + metadata.json"]
+        Package --> Model
+    end
+    subgraph Online["Online: local application inference"]
+        Upload["Engineer: JSON / CSV episode"] --> Web["React UI / Nginx"]
+        Web -->|"POST /api/predict"| Parse["FastAPI: parse and validate"]
+        Parse -->|valid episode| Scale["Reshape cycles; asinh scaling"]
+        Parse -->|invalid input| Error["HTTP 422 or 413 error"]
+        Model --> Load["Load serving artifacts at startup"]
+        Load --> Scale
+        Scale --> CNN["CNN: batched N x 48 logits"]
+        CNN --> Prob["softmax(logits / T)<br/>sum 48 probabilities into 8 categories"]
+        Prob --> Aggregate["Cycle predictions and episode verdict<br/>waveform features and runtime metadata"]
+        Load -. CNN startup load failure .-> Rules["Rules fallback"]
+        Parse -. when rules selected .-> Rules
+        Rules --> Aggregate
+        Aggregate --> Response["API JSON response"]
+        Response --> Results["React UI: diagnosis, confidence<br/>timeline, waveform, fallback notice"]
+        Error --> Results
+        Results -. optional question .-> RAG["RAG: ChromaDB retrieval + Vertex Gemini"]
+        RAG -->|answer and passages| Results
+    end
+```
+
+| Stage | Data and implementation reference |
+|---|---|
+| Raw ingestion and preprocessing | [`ml/src/preprocess.py`](../ml/src/preprocess.py) reads `ml/data/id_mea_2.json`, assigns experiment blocks, checks fault episode boundaries, filters saturation after splitting and writes unscaled `float32` tensors of shape `(N, 20, 3)` with integer labels. It computes the training-only per-channel median absolute scale separately; it does not save asinh-transformed arrays. |
+| DVC data and local pipeline | [`dvc.yaml`](../dvc.yaml) defines `preprocess`, `baselines`, `train` and `evaluate` using Docker Compose jobs; [`dvc.lock`](../dvc.lock) records stage state. DVC tracks arrays, scales, manifests and the local trained model; metrics declared with `cache: false` are separate from cached outputs. `dvc push/pull` synchronize tracked objects with GCS; `dvc repro` runs stale local stages, not a Vertex job. |
+| Historical cloud training | [`ml/vertex/`](../ml/vertex/) and [`ml/modeling/train_final_cnn.py`](../ml/modeling/train_final_cnn.py) support the MS3 training path. The selected Vertex job `872159363618308096` produced W&B run `fine-leaf-3` (`9gt02kv9`). CNN training and inference use the training-derived scale for asinh transformation. |
+| Evaluation and promotion | MS4 reused the existing CNN weights, exported logits, fitted temperature on validation only and evaluated on held-out test data. DT/RF were rerun and compared with saved CNN test logits; the comparison was retrospective, not a pre-deployment gate. See [comparison evidence](../ml/results/ms4/baseline-comparison/model_comparison.json), [temperature comparison](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json) and [provenance](../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json). |
+| Serving handoff | [`ml/artifacts/vertex-fine-leaf-3.dvc`](../ml/artifacts/vertex-fine-leaf-3.dvc) identifies the separate promoted package. [`models/cnn/metadata.json`](../models/cnn/metadata.json) records the selected model, scale, temperature, hashes and version. The local API image ships the serving copy; Cloud Run uses the separately built cloud image (see [section 8](#8-model-provenance-and-deployment-verification)). |
+| Runtime prediction and UI | [`backend/app/parsing.py`](../backend/app/parsing.py), [`backend/app/serving.py`](../backend/app/serving.py), [`backend/app/main.py`](../backend/app/main.py), [`ml/modeling/inference.py`](../ml/modeling/inference.py) and [`frontend/src/`](../frontend/src/) implement the runtime flow. See [section 4](#4-technical-architecture-prediction-data-flow) for request sequencing and [section 5](#5-rag-data-flow-and-sequence) for the optional assistant. |
+
+**Boundary and leakage controls:** validation is used for temperature fitting; test data is reserved for held-out evaluation. Training, DVC synchronization and W&B tracking are not required by ordinary local prediction. Uploaded episodes do not automatically feed the training pipeline. Rules fallback is a separate backend, not an OOD detector. The optional RAG path does not change CNN predictions. MS4 did not retrain the CNN or update its weights.
+
 ## 4. Technical architecture: prediction data flow
 
 The API implementation in `backend/app/main.py`, `backend/app/parsing.py` and `backend/app/serving.py` follows this sequence:
