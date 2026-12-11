@@ -1,6 +1,7 @@
 """Tests for the OOD energy score in inference.py (no TensorFlow needed)."""
 import numpy as np
 import pytest
+
 from inference import energy_score
 
 
