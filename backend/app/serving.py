@@ -130,13 +130,14 @@ class CnnBackend:
         version = os.getenv("MODEL_VERSION")
         if not version or version.startswith("rules"):
             version = None
+        temperature = inf.load_temperature(temp_path)
         backend = cls(
             logits_model=inf.get_logits_model(model),
             channel_scale=np.load(scale_path),
-            temperature=inf.load_temperature(temp_path),
+            temperature=temperature,
             mapping=fm.load_mapping(map_path),
             version=version,
-            ood_threshold=load_ood_threshold(ood_path, model_path),
+            ood_threshold=load_ood_threshold(ood_path, model_path, temperature),
         )
         backend.predict_episode(np.zeros((1, 60), dtype=np.float32) + 1.0)  # warm up the graph once
         return backend
@@ -196,7 +197,7 @@ def _md5(path: str | Path) -> str:
     return h.hexdigest()
 
 
-def load_ood_threshold(path: str | Path, model_path: str | Path) -> dict | None:
+def load_ood_threshold(path: str | Path, model_path: str | Path, temperature: float) -> dict | None:
     """Read ood_threshold.json; None (check off) if missing, invalid or made for another model."""
     if not Path(path).is_file():
         log_event("ood_load", level=logging.WARNING, enabled=False, reason=f"no threshold file: {path}")
@@ -209,13 +210,16 @@ def load_ood_threshold(path: str | Path, model_path: str | Path) -> dict | None:
             raise ValueError("threshold must be finite and episode_min_fraction in [0, 1)")
         if cfg.get("method") != "energy":
             raise ValueError(f"unknown method {cfg.get('method')!r}")
+        fitted_temperature = cfg.get("temperature")
+        if type(fitted_temperature) not in (int, float) or fitted_temperature != temperature:
+            raise ValueError("threshold temperature does not match the serving temperature")
         if cfg.get("model_md5") != _md5(model_path):
             raise ValueError("model_md5 does not match the loaded model file")
     except Exception as e:  # never stop the API over the OOD check
         log_event("ood_load", level=logging.WARNING, enabled=False, reason=f"{type(e).__name__}: {e}")
         return None
     log_event("ood_load", enabled=True, threshold=threshold, episode_min_fraction=min_fraction,
-              percentile=cfg.get("percentile"))
+              percentile=cfg.get("percentile"), temperature=temperature)
     return cfg
 
 

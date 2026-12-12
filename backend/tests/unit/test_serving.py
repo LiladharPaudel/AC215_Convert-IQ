@@ -203,7 +203,7 @@ def test_real_cnn_artifact(monkeypatch):
 # ---------------------------------------------------------------- OOD energy check (MS4 TF feedback)
 
 def _ood_cfg(threshold, min_fraction=0.5):
-    return {"method": "energy", "threshold": threshold, "episode_min_fraction": min_fraction}
+    return {"method": "energy", "temperature": T, "threshold": threshold, "episode_min_fraction": min_fraction}
 
 
 def test_ood_fraction_matches_energy_formula():
@@ -239,14 +239,22 @@ def test_load_ood_threshold_checks_the_model_file(tmp_path, capsys):
     model_file.write_bytes(b"weights")
     cfg_file = tmp_path / "ood_threshold.json"
 
-    assert serving.load_ood_threshold(cfg_file, model_file) is None          # missing file
+    assert serving.load_ood_threshold(cfg_file, model_file, T) is None          # missing file
     cfg_file.write_text(json.dumps({**_ood_cfg(-10.0), "model_md5": "0" * 32}))
-    assert serving.load_ood_threshold(cfg_file, model_file) is None          # made for another model
+    assert serving.load_ood_threshold(cfg_file, model_file, T) is None          # made for another model
     cfg_file.write_text(json.dumps({**_ood_cfg(-10.0), "model_md5": serving._md5(model_file)}))
-    assert serving.load_ood_threshold(cfg_file, model_file)["threshold"] == -10.0
+    assert serving.load_ood_threshold(cfg_file, model_file, T)["threshold"] == -10.0
+
+    assert serving.load_ood_threshold(cfg_file, model_file, T + 0.1) is None
+    cfg = json.loads(cfg_file.read_text())
+    del cfg["temperature"]
+    cfg_file.write_text(json.dumps(cfg))
+    assert serving.load_ood_threshold(cfg_file, model_file, T) is None
 
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if '"ood_load"' in line]
-    assert [e["enabled"] for e in events] == [False, False, True]
+    assert [e["enabled"] for e in events] == [False, False, True, False, False]
+    assert events[2]["temperature"] == T
+    assert all("temperature" in e["reason"] for e in events[3:])
     assert events[0]["severity"] == "WARNING" and "model_md5" in events[1]["reason"]
 
 

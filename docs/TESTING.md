@@ -4,7 +4,7 @@
 
 This guide describes how to reproduce the MS4 tests without deploying anything to Google Cloud. Run it from a checkout containing both the MS4 model integration and documentation changes. Results below combine November 27–28, 2026 local runs, the subsequent PR #18 CI review and PR #19 ML helper tests. Earlier PR #17 and #18 revisions passed all 16 checks including E2E; PR #19 reports all eight jobs green. Verify the latest PR revisions and final integrated GitHub Actions run separately.
 
-Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 20 and npm for native frontend tests; Docker with Compose v2 for live API, browser and image tests. The CNN serving artifacts are tracked in `models/cnn/`, so ordinary local prediction and the automated tests do not require DVC pull, GCP credentials, W&B or a training dataset. Real Gemini calls require authorized Vertex access and a populated index; see [deployment instructions](../mlops/README_DEPLOY.md). Do not commit credentials.
+Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 24 and npm for native frontend tests; Docker with Compose v2 for live API, browser and image tests. The CNN serving artifacts are tracked in `models/cnn/`, so ordinary local prediction and the automated tests do not require DVC pull, GCP credentials, W&B or a training dataset. Real Gemini calls require authorized Vertex access and a populated index; see [deployment instructions](../mlops/README_DEPLOY.md). Do not commit credentials.
 
 | Test layer | Location | Tool / scope |
 |---|---|---|
@@ -118,11 +118,11 @@ cd ..
 
 Expect 36 passed in nine files and the coverage metrics in section 2; `frontend/coverage/` contains the report. Vite uses V8 coverage and enforces 50% across statements, branches, functions and lines. The production web image build is separate from these tests.
 
-If Node/npm is not installed on the host, the unit/lint/build commands can also be run in a temporary Node 20 Docker environment. The following is an alternative build recipe (the November 27 unit-test run used a local Docker test image; this exact recipe has not been rerun):
+If Node/npm is not installed on the host, the unit/lint/build commands can also be run in a temporary Node 24 Docker environment. The following is an alternative build recipe (the November 27 unit-test run used a local Docker test image; this exact recipe has not been rerun):
 
 ```bash
 docker build -t converter-iq-ms4-frontend-test:local -f - frontend <<'DOCKERFILE'
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
