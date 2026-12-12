@@ -1,0 +1,153 @@
+name: Deploy to GKE
+
+# Called by ci.yml after all checks pass: on a push to main, or on a manual run with "deploy" ticked.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write   # GitHub logs in to Google Cloud with a short-lived token, no key file
+
+# One deployment at a time; a second one waits for the first to finish.
+concurrency:
+  group: deploy-gke
+  cancel-in-progress: false
+
+env:
+  PROJECT: omega-scope-507518-s3
+  REGION: us-central1
+  CLUSTER: convert-iq-gke
+  NAMESPACE: convert-iq
+  REGISTRY: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq
+  APP_URL: http://35.255.157.87
+  # MS3 image that holds the verified RAG embeddings (see mlops/README_DEPLOY.md, section 3)
+  RAG_IMAGE: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/backend@sha256:e84c6f3f0c700f0fdd2597159d8302f8ec3698040b0e4dcb2165b2d5db6cd267
+
+jobs:
+  deploy:
+    name: Build, push and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Log in to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/201684242028/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: github-deployer@omega-scope-507518-s3.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Prepare Docker and Git
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          # The login step writes a temporary credentials file here; keep it out of the build record.
+          echo 'gha-creds-*.json' >> .git/info/exclude
+
+      - name: Get the model from DVC
+        run: uvx --python 3.11 --from 'dvc[gs]==3.67.1' dvc pull -r gcs ml/artifacts/vertex-fine-leaf-3.dvc
+
+      - name: Get the verified RAG embeddings
+        run: |
+          docker pull --quiet "$RAG_IMAGE"
+          CID=$(docker create "$RAG_IMAGE")
+          docker cp "$CID:/srv/rag_data/outputs/embeddings-recursive-split.jsonl" backend/rag_data/outputs/
+          docker rm "$CID"
+
+      - name: Build and push the images
+        id: images
+        run: |
+          TAG="$(git rev-parse --short HEAD)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          # Checks the model and embeddings checksums before it builds.
+          bash mlops/build_vertex_cloudrun.sh "$TAG"
+          docker push "$REGISTRY/backend:$TAG"
+
+          docker build --platform linux/amd64 -t "$REGISTRY/frontend:$TAG" frontend
+          docker push "$REGISTRY/frontend:$TAG"
+
+          for name in backend frontend; do
+            digest=$(docker buildx imagetools inspect "$REGISTRY/$name:$TAG" --format '{{.Manifest.Digest}}')
+            [[ "$digest" == sha256:* ]]
+            echo "$name=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Put the new images in the Kubernetes files
+        env:
+          BACKEND: ${{ steps.images.outputs.backend }}
+          FRONTEND: ${{ steps.images.outputs.frontend }}
+        run: |
+          sed -i -E "s#(convert-iq/backend)@sha256:[0-9a-f]{64}#\1@$BACKEND#" k8s/api.yaml
+          sed -i -E "s#(convert-iq/frontend)@sha256:[0-9a-f]{64}#\1@$FRONTEND#" k8s/frontend.yaml
+          grep -F "$BACKEND" k8s/api.yaml
+          grep -F "$FRONTEND" k8s/frontend.yaml
+
+          # The model version in the settings must match the model in the image.
+          grep -F "MODEL_VERSION: \"$(jq -r .model_version models/cnn/metadata.json)\"" k8s/api.yaml
+
+      - name: Connect to the cluster
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          project_id: ${{ env.PROJECT }}
+          location: ${{ env.REGION }}
+          cluster_name: ${{ env.CLUSTER }}
+
+      - name: Remember the running version
+        id: before
+        run: |
+          for app in api web; do
+            rev=$(kubectl get deployment "$app" -n "$NAMESPACE" -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+            echo "$app=$rev" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Deploy
+        id: deploy
+        run: kubectl apply -f k8s/namespace.yaml -f k8s/api.yaml -f k8s/frontend.yaml
+
+      - name: Wait until the new version is ready
+        run: |
+          kubectl rollout status deployment/api -n "$NAMESPACE" --timeout=10m
+          kubectl rollout status deployment/web -n "$NAMESPACE" --timeout=10m
+
+      - name: Test the live app
+        run: |
+          curl -fsS --retry 10 --retry-delay 5 --retry-all-errors "$APP_URL/api/health" | tee health.json
+          jq -e --arg v "$(jq -r .model_version models/cnn/metadata.json)" \
+            '.model_backend == "cnn" and .model_version == $v' health.json
+          curl -fsS -o /dev/null "$APP_URL/"
+          cd backend
+          API_BASE_URL="$APP_URL" EXPECTED_MODEL_BACKEND=cnn \
+            uv run --locked pytest tests/integration/test_live_api.py -v --no-cov
+
+      - name: Go back to the previous version if something failed
+        if: ${{ failure() && steps.deploy.outcome != 'skipped' }}
+        env:
+          API_REV: ${{ steps.before.outputs.api }}
+          WEB_REV: ${{ steps.before.outputs.web }}
+        run: |
+          kubectl get pods -n "$NAMESPACE" -o wide
+          kubectl logs -n "$NAMESPACE" -l app=api --prefix --tail=50 || true
+          kubectl rollout undo deployment/api -n "$NAMESPACE" --to-revision="$API_REV"
+          kubectl rollout undo deployment/web -n "$NAMESPACE" --to-revision="$WEB_REV"
+          kubectl rollout status deployment/api -n "$NAMESPACE" --timeout=10m
+          kubectl rollout status deployment/web -n "$NAMESPACE" --timeout=10m
+
+      - name: Write the summary
+        if: ${{ success() }}
+        env:
+          BACKEND: ${{ steps.images.outputs.backend }}
+          FRONTEND: ${{ steps.images.outputs.frontend }}
+        run: |
+          {
+            echo "### Deployed to GKE"
+            echo "- App: $APP_URL"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Backend image: \`$BACKEND\`"
+            echo "- Frontend image: \`$FRONTEND\`"
+          } >> "$GITHUB_STEP_SUMMARY"
