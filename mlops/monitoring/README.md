@@ -63,21 +63,49 @@ command without flags. Re-run the same target after a partial setup failure.
    distribution. The dashboard also shows the count of containers reporting
    uptime during each minute, startup and prediction logs, and error logs.
    During scaling, the container count can include terminating pods.
-4. Test the CRITICAL fallback policy in a controlled window with incident-only
-   routing. A disposable pod in the same namespace with a container named
-   `api` can write the following single synthetic JSON line to stdout.
-   Use a distinct pod name and omit the `app=api` label so it receives no
-   service traffic. Keep the production Deployment and MODEL_BACKEND intact.
 
-   ```json
-   {"service":"converter-iq-api-gke","event":"model_load","backend":"rules","fallback":true,"synthetic":true,"message":"MS5 isolated fallback drill"}
-   ```
+## Test the fallback alert
 
-   Confirm the incident names the test pod, record the time and severity, remove
-   the test pod and close the incident. The same policy also matches actual
-   predictions with `model_backend=rules`. This drill verifies log routing and
-   incident creation. Test delivery to a notification channel separately with
-   the intended recipients.
+The **ConverterIQ GKE API: CNN fallback to rules** policy opens a CRITICAL
+incident for either a `model_load` event with `fallback=true` or a `predict`
+event with `model_backend="rules"`. It limits notifications to one every five
+minutes and has a 30-minute auto-close setting.
 
-Save the dashboard and incident screenshots with the rollout revision and time
-for MS5. Keep notification destinations outside the repository.
+The drill below writes **one real Cloud Logging entry** and can open a real
+incident. Use a test environment or an agreed incident-only window. The team
+attached three email channels after the MS5 drill. Repeating the drill on
+the shared policy can now notify the team. Check the policy and recipients
+before testing. Leave the live deployment and Cloud Run backup unchanged.
+
+With `PROJECT` set as above, the following command reproduces the MS5 event.
+The pod name is a synthetic resource label. No pod is created.
+
+```bash
+gcloud logging write ms5-c6-alert-test \
+  '{"service":"converter-iq-api-gke","event":"model_load","backend":"rules","fallback":true,"synthetic":true,"message":"MS5 C6 synthetic fallback alert test - no production impact"}' \
+  --project="${PROJECT:?Set PROJECT first}" \
+  --payload-type=json --severity=INFO \
+  --monitored-resource-type=k8s_container \
+  --monitored-resource-labels="project_id=$PROJECT,location=us-central1,cluster_name=convert-iq-gke,namespace_name=convert-iq,pod_name=ms5-c6-alert-test,container_name=api"
+```
+
+In **Monitoring → Alerting**, open the GKE policy. Match the log and incident
+by the `ms5-c6-alert-test` label and timestamp. Verify that the alert is CRITICAL
+even though the log level is INFO. Check the live `/api/health` endpoint for
+`model_backend=cnn`. Let the incident close without sending more events.
+Use **Show closed alerts** to confirm the close time.
+
+## MS5 verification · December 12, 2026
+
+| Evidence | Observed result |
+| --- | --- |
+| [Three sample predictions](../../docs/ms5/monitoring/predictions.png) | The CNN correctly classified healthy operation, grid phase disconnection and harmonic distortion. All three returned Energy OOD results with threshold `-10.154226`. None triggered an episode flag. |
+| [GKE dashboard](../../docs/ms5/monitoring/dashboard.png) | Three CNN predictions, three HTTP 200 responses and three prediction logs matched the sample requests. Both latency percentiles appeared, and one API container reported uptime. This small sample verifies data collection only. |
+| [Open incident](../../docs/ms5/monitoring/alert-open.png) | The synthetic `model_load` event opened a CRITICAL incident at 13:34:37 EST. A subsequent health check returned `ok` with the CNN still serving. |
+| [Closed incident](../../docs/ms5/monitoring/alert-closed.png) | The incident closed automatically at 14:09:42 EST, 35 minutes and 5 seconds after opening. |
+
+The GKE policy had no notification channels during the drill. After closure,
+we verified that it used the same three email channels as the Cloud Run policy
+and that both policies retained all three channels. The drill tested log
+matching and incident handling. It did not exercise a real CNN failure, the
+separate rules-prediction trigger or email delivery.
