@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the verified MS4 Vertex CNN image.
+# Build the image of the verified Vertex CNN named in models/cnn/metadata.json.
 # This script does NOT push images or deploy to Cloud Run.
 
 set -euo pipefail
@@ -27,7 +27,6 @@ ctx = Path(sys.argv[1])
 tag = sys.argv[2]
 
 serving = Path("models/cnn")
-package = Path("ml/artifacts/vertex-fine-leaf-3")
 evidence = Path("ml/results/ms4/vertex-fine-leaf-3")
 
 meta = json.loads(
@@ -39,6 +38,7 @@ rag = json.loads(
 )
 
 pointer = Path(meta["dvc_pointer"])
+package = pointer.with_suffix("")  # the folder DVC pulls next to its pointer
 match = re.search(
     r"(?m)^\s*-\s+md5:\s+(\S+)",
     pointer.read_text()

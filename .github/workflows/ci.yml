@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:   # manual "Run workflow" button: runs all jobs
+    inputs:
+      deploy:
+        description: Also deploy to GKE after the checks pass
+        type: boolean
+        default: false
 
 jobs:
   # Find out which parts of the repo changed, so each job below runs only when needed.
@@ -17,6 +22,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       ml: ${{ steps.filter.outputs.ml }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      deploy: ${{ steps.filter.outputs.deploy }}
       # "ci" means run everything: workflow files changed, or a manual run.
       ci: ${{ steps.filter.outputs.ci == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
@@ -26,7 +32,7 @@ jobs:
       - name: Check which folders changed
         id: filter
         if: ${{ github.event_name != 'workflow_dispatch' }}
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             backend:
@@ -43,6 +49,17 @@ jobs:
             frontend:
               - 'frontend/**'
             ci:
+              - '.github/workflows/**'
+            # anything that changes the running app or how it is deployed
+            deploy:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'models/**'
+              - 'k8s/**'
+              - 'mlops/**'
+              - 'ml/modeling/inference.py'
+              - 'ml/modeling/fault_mapping.py'
+              - 'ml/modeling/fault_mapping.json'
               - '.github/workflows/**'
 
   backend:
@@ -74,3 +91,13 @@ jobs:
     # Runs after frontend passes, or when frontend was skipped (backend-only change); never after a failure.
     if: ${{ !cancelled() && !failure() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') }}
     uses: ./.github/workflows/ci-e2e.yml
+
+  deploy:
+    # Only after every check above passed (or was skipped as not needed): on a push to main that
+    # changes the app, or on a manual run with "deploy" ticked. Never on pull requests.
+    needs: [changes, backend, ml, frontend, build, e2e]
+    if: ${{ !cancelled() && !failure() && ((github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true') || inputs.deploy) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cd-gke.yml

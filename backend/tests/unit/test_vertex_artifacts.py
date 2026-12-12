@@ -12,7 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SERVING = ROOT / "models/cnn"
 EVIDENCE = ROOT / "ml/results/ms4/vertex-fine-leaf-3"
-POINTER = Path("ml/artifacts/vertex-fine-leaf-3.dvc")
+# The pointer is whatever the served metadata says (MS4: vertex-fine-leaf-3; later promotions write a new one).
+POINTER = Path(json.loads((SERVING / "metadata.json").read_text())["dvc_pointer"])
 
 FILES = (
     "final_cnn_k5_alpha040.keras",

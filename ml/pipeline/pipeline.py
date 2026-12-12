@@ -7,8 +7,13 @@ code. Data lives in the project bucket, mounted inside each container at /gcs/<b
     python ml/pipeline/pipeline.py                 # compile to ml/pipeline/pipeline.json
     python ml/pipeline/pipeline.py --submit        # compile + submit (full 70-epoch train)
     python ml/pipeline/pipeline.py --submit --epochs 3
+    python ml/pipeline/pipeline.py --submit --wait --image <ml image tag>   # CI: block until done, write run id to $GITHUB_OUTPUT
+
+In GitHub Actions (ml-retrain.yml) the pipeline is submitted with the image built for the current commit, the job
+waits for completion, and the run id and candidate snapshot URI are exported as step outputs.
 """
 import argparse
+import os
 from pathlib import Path
 
 from kfp import compiler, dsl
@@ -16,7 +21,7 @@ from kfp import compiler, dsl
 PROJECT = "omega-scope-507518-s3"
 REGION = "us-central1"
 BUCKET = "omega-scope-507518-s3-convert-iq"
-IMAGE = f"{REGION}-docker.pkg.dev/{PROJECT}/convert-iq/ml:latest"
+IMAGE = os.getenv("ML_IMAGE") or f"{REGION}-docker.pkg.dev/{PROJECT}/convert-iq/ml:latest"
 DATA_DIR = f"/gcs/{BUCKET}/vertex"                 # raw JSON at <DATA_DIR>/id_mea_2.json, arrays in <DATA_DIR>/processed
 PIPELINE_ROOT = f"gs://{BUCKET}/pipeline-root"
 SERVICE_ACCOUNT = "201684242028-compute@developer.gserviceaccount.com"
@@ -70,7 +75,13 @@ def main():
     ap.add_argument("--submit", action="store_true")
     ap.add_argument("--epochs", type=int, default=70)
     ap.add_argument("--out", default=str(Path(__file__).with_name("pipeline.json")))
+    ap.add_argument("--image", default=None, help="ml image to run (default: ML_IMAGE env or :latest)")
+    ap.add_argument("--temperature", type=float, default=1.1395, help="temperature passed to the evaluate step (reporting only)")
+    ap.add_argument("--wait", action="store_true", help="block until the pipeline finishes; fail if it does not succeed")
     a = ap.parse_args()
+    global IMAGE
+    if a.image:
+        IMAGE = a.image
 
     compiler.Compiler().compile(pipeline_func=convert_iq_pipeline, package_path=a.out)
     print(f"compiled -> {a.out}")
@@ -83,12 +94,26 @@ def main():
             display_name="convert-iq-training",
             template_path=a.out,
             pipeline_root=PIPELINE_ROOT,
-            parameter_values={"data_dir": DATA_DIR, "epochs": a.epochs, "temperature": 1.1395},
+            parameter_values={"data_dir": DATA_DIR, "epochs": a.epochs, "temperature": a.temperature},
             enable_caching=False,
         )
         job.submit(service_account=SERVICE_ACCOUNT)
         print(f"submitted: {job.resource_name}")
         print(f"console:   https://console.cloud.google.com/vertex-ai/pipelines/runs?project={PROJECT}")
+        run_id = job.resource_name.rsplit("/", 1)[-1]
+        out = os.getenv("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a") as fh:
+                fh.write(f"run_id={run_id}\n")
+                fh.write(f"candidate_uri=gs://{BUCKET}/candidates/{run_id}\n")
+        if a.wait:
+            job.wait()
+            state = job.state
+            name = getattr(state, "name", None) or str(state)
+            succeeded = "SUCCEEDED" in name or str(state) == "4"  # PipelineState.PIPELINE_STATE_SUCCEEDED == 4
+            print(f"finished: {name} ({'succeeded' if succeeded else 'not succeeded'})")
+            if not succeeded:
+                raise SystemExit(f"pipeline did not succeed: {name}")
 
 
 if __name__ == "__main__":
