@@ -1,8 +1,13 @@
 # ConverterIQ API monitoring on GKE
 
 The GKE configuration targets cluster `convert-iq-gke` in `us-central1`, namespace
-`convert-iq`, container `api`. It follows new pods across rollouts. Compare these
-labels with the deployment before applying to a different environment.
+`convert-iq`, container `api`. Log filters also match `jsonPayload.service="converter-iq-api-gke"`,
+set by `K_SERVICE` in the API ConfigMap. Time-series charts use resource labels.
+The filters follow new pods across rollouts.
+
+The deploy filter in `.github/workflows/ci.yml` includes `mlops/**`. Coordinate
+merges into `main` with the team. The application deployment workflow does
+not run the monitoring setup script.
 
 ## Preview and apply
 
@@ -39,8 +44,9 @@ command without flags. Re-run the same target after a partial setup failure.
    request logs. Use the sample [prediction request](../../backend/API.md#3-fault-prediction)
    to generate traffic after the metrics exist. Save the response's X-Request-ID.
 2. In Logs Explorer, match that ID to the request and prediction events.
-   Check the startup events for the same pod, including `ood_load` once the
-   OOD-enabled image is deployed.
+   For startup events, replace the request ID filter with the pod name filter
+   `resource.labels.pod_name="REPLACE_WITH_POD_NAME"`. Check `model_load` for
+   the CNN backend and `ood_load` for the active threshold and temperature.
 
    ```text
    resource.type="k8s_container"
@@ -48,6 +54,7 @@ command without flags. Re-run the same target after a partial setup failure.
    resource.labels.location="us-central1"
    resource.labels.namespace_name="convert-iq"
    resource.labels.container_name="api"
+   jsonPayload.service="converter-iq-api-gke"
    jsonPayload.request_id="REPLACE_WITH_REQUEST_ID"
    ```
 
@@ -63,7 +70,7 @@ command without flags. Re-run the same target after a partial setup failure.
    service traffic. Keep the production Deployment and MODEL_BACKEND intact.
 
    ```json
-   {"event":"model_load","backend":"rules","fallback":true,"synthetic":true,"message":"MS5 isolated fallback drill"}
+   {"service":"converter-iq-api-gke","event":"model_load","backend":"rules","fallback":true,"synthetic":true,"message":"MS5 isolated fallback drill"}
    ```
 
    Confirm the incident names the test pod, record the time and severity, remove

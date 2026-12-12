@@ -4,11 +4,14 @@ import json
 from pathlib import Path
 
 # The API deployment in k8s/api.yaml uses one container named api per pod.
-SCOPE = (
+RESOURCE_SCOPE = (
     'resource.type="k8s_container" AND resource.labels.cluster_name="convert-iq-gke" '
     'AND resource.labels.location="us-central1" AND resource.labels.namespace_name="convert-iq" '
     'AND resource.labels.container_name="api"'
 )
+# Cloud Monitoring time series only have resource and metric labels.
+# Apply the service field when selecting log entries, before aggregation.
+LOG_SCOPE = f'{RESOURCE_SCOPE} AND jsonPayload.service="converter-iq-api-gke"'
 PREDICTIONS = "gke_predict_by_backend"
 REQUESTS = "gke_api_requests"
 LATENCY = "gke_api_latency_ms"
@@ -17,7 +20,7 @@ LATENCY = "gke_api_latency_ms"
 def counter(event, field, description):
     return {
         "description": description,
-        "filter": f'{SCOPE} AND jsonPayload.event="{event}" AND jsonPayload.{field}:*',
+        "filter": f'{LOG_SCOPE} AND jsonPayload.event="{event}" AND jsonPayload.{field}:*',
         "labelExtractors": {field: f"EXTRACT(jsonPayload.{field})"},
         "metricDescriptor": {
             "metricKind": "DELTA", "valueType": "INT64", "unit": "1",
@@ -29,7 +32,7 @@ def counter(event, field, description):
 def latency():
     return {
         "description": "API request duration in milliseconds, excluding health checks",
-        "filter": f'{SCOPE} AND jsonPayload.event="request" AND jsonPayload.latency_ms:*',
+        "filter": f'{LOG_SCOPE} AND jsonPayload.event="request" AND jsonPayload.latency_ms:*',
         "metricDescriptor": {"metricKind": "DELTA", "valueType": "DISTRIBUTION", "unit": "ms"},
         "valueExtractor": "EXTRACT(jsonPayload.latency_ms)",
         "bucketOptions": {
@@ -50,7 +53,7 @@ def fallback_policy():
     )
     condition = policy["conditions"][0]["conditionMatchedLog"]
     condition["filter"] = (
-        f'{SCOPE} AND ((jsonPayload.event="model_load" AND jsonPayload.fallback=true) '
+        f'{LOG_SCOPE} AND ((jsonPayload.event="model_load" AND jsonPayload.fallback=true) '
         'OR (jsonPayload.event="predict" AND jsonPayload.model_backend="rules"))'
     )
     condition["labelExtractors"] = {"pod": "EXTRACT(resource.labels.pod_name)"}
@@ -63,7 +66,7 @@ def series(metric, aligner, legend, reducer=None, group=None):
         aggregation["crossSeriesReducer"] = reducer
     if group:
         aggregation["groupByFields"] = ["metric.label." + group]
-    query = {"filter": f'metric.type="{metric}" AND {SCOPE}', "aggregation": aggregation}
+    query = {"filter": f'metric.type="{metric}" AND {RESOURCE_SCOPE}', "aggregation": aggregation}
     return {
         "timeSeriesQuery": {"timeSeriesFilter": query},
         "legendTemplate": legend,
@@ -95,7 +98,7 @@ def dashboard(project):
         ("Model loading, OOD and predictions", 'jsonPayload.event=("model_load" OR "ood_load" OR "predict")'),
         ("API errors", 'severity>=ERROR OR jsonPayload.status>=500'),
     ]):
-        panel = {"filter": f"{SCOPE} AND ({condition})", "resourceNames": [f"projects/{project}"]}
+        panel = {"filter": f"{LOG_SCOPE} AND ({condition})", "resourceNames": [f"projects/{project}"]}
         tiles.append({"xPos": 0, "yPos": 8 + 4 * row, "width": 12, "height": 4,
                       "widget": {"title": title, "logsPanel": panel}})
     return {"displayName": "ConverterIQ GKE API", "mosaicLayout": {"columns": 12, "tiles": tiles}}
