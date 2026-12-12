@@ -51,7 +51,10 @@ jobs:
           echo 'gha-creds-*.json' >> .git/info/exclude
 
       - name: Get the model from DVC
-        run: uvx --python 3.11 --from 'dvc[gs]==3.67.1' dvc pull -r gcs ml/artifacts/vertex-fine-leaf-3.dvc
+        run: |
+          # The model to deploy is the one named in metadata.json, so a promoted model needs no change here.
+          pointer=$(jq -er .dvc_pointer models/cnn/metadata.json)
+          uvx --python 3.11 --from 'dvc[gs]==3.67.1' dvc pull -r gcs "$pointer"
 
       - name: Get the verified RAG embeddings
         run: |
@@ -89,7 +92,9 @@ jobs:
           grep -F "$FRONTEND" k8s/frontend.yaml
 
           # The model version in the settings must match the model in the image.
-          grep -F "MODEL_VERSION: \"$(jq -r .model_version models/cnn/metadata.json)\"" k8s/api.yaml
+          version=$(jq -er .model_version models/cnn/metadata.json)
+          sed -i -E "s#^(  MODEL_VERSION: ).*#\1\"$version\"#" k8s/api.yaml
+          grep -F "MODEL_VERSION: \"$version\"" k8s/api.yaml
 
       - name: Connect to the cluster
         uses: google-github-actions/get-gke-credentials@v3
@@ -105,6 +110,8 @@ jobs:
             rev=$(kubectl get deployment "$app" -n "$NAMESPACE" -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
             echo "$app=$rev" >> "$GITHUB_OUTPUT"
           done
+          version=$(kubectl get configmap api-config -n "$NAMESPACE" -o jsonpath='{.data.MODEL_VERSION}')
+          echo "model_version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Deploy
         id: deploy
@@ -130,9 +137,11 @@ jobs:
         env:
           API_REV: ${{ steps.before.outputs.api }}
           WEB_REV: ${{ steps.before.outputs.web }}
+          MODEL_VERSION: ${{ steps.before.outputs.model_version }}
         run: |
           kubectl get pods -n "$NAMESPACE" -o wide
           kubectl logs -n "$NAMESPACE" -l app=api --prefix --tail=50 || true
+          kubectl patch configmap api-config -n "$NAMESPACE" --type merge -p "{\"data\":{\"MODEL_VERSION\":\"$MODEL_VERSION\"}}"
           kubectl rollout undo deployment/api -n "$NAMESPACE" --to-revision="$API_REV"
           kubectl rollout undo deployment/web -n "$NAMESPACE" --to-revision="$WEB_REV"
           kubectl rollout status deployment/api -n "$NAMESPACE" --timeout=10m
