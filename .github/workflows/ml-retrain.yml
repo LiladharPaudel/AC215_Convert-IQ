@@ -1,0 +1,247 @@
+name: ml-retrain
+# Automated ML workflow (MS5 Section B).
+#   train   : rebuild the ml image, submit the Vertex AI pipeline (preprocess → baselines, preprocess → train → evaluate), wait,
+#             snapshot the candidate bundle to gs://<bucket>/candidates/<run>/.
+#   gate    : export validation/test logits for the candidate AND the live model with the same code, fit the candidate's
+#             temperature on validation, run ml/ms5/model_quality_gate/quality_gate.py (macro-F1, ECE, per-class recall vs the
+#             live model and the frozen baseline), refit the OOD threshold for the candidate.
+#   promote : only if the gate passed: write models/cnn/ + metadata.json + compose version + DVC pointer + results, open a PR
+#             into the integration branch. Merging that PR (then main) is what deploys, via Section A's deploy-on-merge.
+#
+# Triggers: training code or data pointer changes on the integration branches, or the manual Run workflow button.
+# Add "[skip retrain]" to a commit message to push ML changes without launching a run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Training epochs (3 = quick plumbing run, 70 = full)"
+        default: "70"
+      promote:
+        description: "Open a promotion PR if the gate passes"
+        type: boolean
+        default: true
+  push:
+    branches: [milestone5, main]
+    paths:
+      - "ml/src/**"
+      - "ml/modeling/train_final_cnn.py"
+      - "ml/modeling/evaluate.py"
+      - "ml/modeling/inference.py"
+      - "ml/pipeline/**"
+      - "ml/Dockerfile"
+      - "ml/pyproject.toml"
+      - "ml/uv.lock"
+      - "ml/data/*.dvc"
+      - "dvc.lock"
+
+concurrency:
+  group: ml-retrain
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
+env:
+  PROJECT: omega-scope-507518-s3
+  REGION: us-central1
+  BUCKET: omega-scope-507518-s3-convert-iq
+  IMAGE: us-central1-docker.pkg.dev/omega-scope-507518-s3/convert-iq/ml
+  INTEGRATION_BRANCH: milestone5
+
+jobs:
+  train:
+    if: ${{ github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip retrain]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      run_id: ${{ steps.submit.outputs.run_id }}
+      candidate_uri: ${{ steps.submit.outputs.candidate_uri }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the ml image for this commit
+        run: |
+          gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
+          docker build -t "$IMAGE:${GITHUB_SHA::12}" -t "$IMAGE:latest" -f ml/Dockerfile ml
+          docker push "$IMAGE:${GITHUB_SHA::12}"
+          docker push "$IMAGE:latest"
+
+      - name: Make sure the raw data is staged for the preprocess component
+        run: |
+          gcloud storage ls "gs://$BUCKET/vertex/id_mea_2.json" >/dev/null 2>&1 && exit 0
+          pip install --quiet "dvc[gs]"
+          dvc pull ml/data/id_mea_2.json.dvc
+          gcloud storage cp ml/data/id_mea_2.json "gs://$BUCKET/vertex/id_mea_2.json"
+
+      - uses: astral-sh/setup-uv@v7
+      - name: Submit the Vertex pipeline and wait for it
+        id: submit
+        env:
+          EPOCHS: ${{ github.event.inputs.epochs || '70' }}
+        run: |
+          uv run --no-project --python 3.11 --with "kfp>=2.7" --with "google-cloud-aiplatform>=1.60" \
+            python ml/pipeline/pipeline.py --submit --wait --epochs "$EPOCHS" --image "$IMAGE:${GITHUB_SHA::12}" --temperature 1.0
+
+      - name: Snapshot the candidate bundle (the pipeline overwrites vertex/processed on every run)
+        run: |
+          SRC="gs://$BUCKET/vertex/processed"; DST="${{ steps.submit.outputs.candidate_uri }}"
+          for f in final_cnn_k5_alpha040.keras channel_scale.npy test_metrics.json baseline_results.json; do
+            gcloud storage cp "$SRC/$f" "$DST/$f" || echo "note: $f not produced"
+          done
+          gcloud storage ls -l "$DST/"
+
+  gate:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+
+      - name: Install the calibration environment
+        run: pip install --quiet "tensorflow-cpu==2.21.0" "keras==3.15.1" numpy scipy scikit-learn "dvc[gs]"
+
+      - name: Pinned validation and test split (DVC)
+        run: dvc pull preprocess && ls -l ml/data/processed | head
+
+      - name: Download the candidate bundle
+        run: |
+          mkdir -p work/candidate
+          gcloud storage cp -r "${{ needs.train.outputs.candidate_uri }}/*" work/candidate/
+          ls -l work/candidate
+
+      - name: Export logits for the candidate and the live model (same code, same split)
+        run: |
+          python ml/ms5/export_logits.py --model work/candidate/final_cnn_k5_alpha040.keras --scale work/candidate/channel_scale.npy \
+            --data-dir ml/data/processed --out work/candidate/logits
+          python ml/ms5/export_logits.py --model models/cnn/final_cnn_k5_alpha040.keras --scale models/cnn/channel_scale.npy \
+            --data-dir ml/data/processed --out work/live/logits
+
+      - name: Fit the candidate temperature on validation only
+        run: |
+          mkdir -p work/candidate/calibration
+          python ml/ms3/temperature_scaling_logits.py \
+            --val-logits work/candidate/logits/val_logits.npy --val-labels ml/data/processed/y_val.npy \
+            --test-logits work/candidate/logits/test_logits.npy --test-labels ml/data/processed/y_test.npy \
+            --out work/candidate/calibration
+          cat work/candidate/calibration/temperature.json
+
+      - name: Quality gate (macro-F1, ECE, per-class recall vs live and frozen baseline)
+        id: gate
+        working-directory: ml/ms5/model_quality_gate
+        run: |
+          set +e
+          python quality_gate.py \
+            --x-val ../../data/processed/X_val.npy --y-val ../../data/processed/y_val.npy \
+            --candidate-logits ../../../work/candidate/logits/val_logits.npy --candidate-temperature ../../../work/candidate/calibration/temperature.json \
+            --live-logits ../../../work/live/logits/val_logits.npy --live-temperature ../../../models/cnn/temperature.json \
+            --report ../../../work/candidate/gate-report.json
+          rc=$?
+          set -e
+          if [ -f ../../../work/candidate/gate-report.json ]; then python -c "import json;r=json.load(open('../../../work/candidate/gate-report.json'));print('decision:',r['decision'],'violations:',r['violations']);print('thresholds:',{k:v for k,v in r['thresholds'].items() if k!='min_recall'})"; fi
+          echo "decision=$([ $rc -eq 0 ] && echo pass || echo reject)" >> "$GITHUB_OUTPUT"
+          echo "exit=$rc" >> "$GITHUB_OUTPUT"
+
+      - name: Refit the OOD energy threshold for the candidate (only if it passed)
+        if: steps.gate.outputs.decision == 'pass'
+        run: |
+          mkdir -p work/bundle && cp work/candidate/final_cnn_k5_alpha040.keras work/candidate/channel_scale.npy work/bundle/
+          cp work/candidate/calibration/temperature.json work/bundle/temperature.json
+          python ml/ms4/fit_ood_threshold.py --data-dir ml/data/processed --model-dir work/bundle --out work/bundle/ood_threshold.json
+          cp work/candidate/gate-report.json work/candidate/test_metrics.json work/bundle/ 2>/dev/null || true
+          cp work/candidate/baseline_results.json work/bundle/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: candidate-${{ needs.train.outputs.run_id }}
+          path: |
+            work/candidate/gate-report.json
+            work/candidate/calibration/temperature.json
+            work/candidate/test_metrics.json
+            work/bundle/
+          retention-days: 30
+
+      - name: Gate summary
+        if: always()
+        run: |
+          echo "## Model quality gate: ${{ steps.gate.outputs.decision }}" >> $GITHUB_STEP_SUMMARY
+          echo "Vertex run: ${{ needs.train.outputs.run_id }}" >> $GITHUB_STEP_SUMMARY
+          [ -f work/candidate/gate-report.json ] && python - <<'EOF' >> $GITHUB_STEP_SUMMARY
+          import json; r=json.load(open('work/candidate/gate-report.json'))
+          c,l,t=r['candidate'],r['live'],r['thresholds']
+          print(f"\n| metric | candidate | live | threshold |\n|---|---|---|---|")
+          print(f"| macro-F1 (48) | {c['macro_f1']:.4f} | {l['macro_f1']:.4f} | ≥ {t['min_macro_f1']:.4f} |")
+          print(f"| ECE-15 | {c['ece15']:.4f} | {l['ece15']:.4f} | ≤ {t['max_ece15']:.4f} |")
+          print(f"| temperature | {c['temperature']:.4f} | {l['temperature']:.4f} | |")
+          print(f"\nviolations: {r['violations'] or 'none'}")
+          EOF
+          exit 0
+
+      - name: Block if rejected
+        if: steps.gate.outputs.decision != 'pass'
+        run: echo "::error::Candidate rejected by the quality gate; the live model is kept." && exit 1
+
+  promote:
+    needs: [train, gate]
+    if: ${{ needs.gate.outputs.decision == 'pass' && (github.event_name == 'push' || github.event.inputs.promote == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.INTEGRATION_BRANCH }}
+          fetch-depth: 0
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install --quiet "dvc[gs]"
+      - uses: actions/download-artifact@v7
+        with:
+          name: candidate-${{ needs.train.outputs.run_id }}
+          path: work
+
+      - name: Write the promotion into the repo (models/cnn, metadata, compose, DVC pointer, results)
+        id: promote
+        env:
+          RUN_ID: ${{ needs.train.outputs.run_id }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          python ml/ms5/promote_candidate.py --bundle work/bundle --run-id "$RUN_ID" --source-commit "$RUN_SHA"
+          git status --short
+
+      - name: Open the promotion pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.train.outputs.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          NAME=$(cat work/bundle/promotion_name.txt); VERSION=$(cat work/bundle/model_version.txt)
+          BR="model/$NAME"
+          git checkout -b "$BR"
+          git add -A
+          git commit -m "Promote $VERSION (Vertex run $RUN_ID): passed the quality gate against the live model"
+          git push -u origin "$BR"
+          gh pr create --base "$INTEGRATION_BRANCH" --head "$BR" \
+            --title "Model promotion: $VERSION (gate passed)" \
+            --body-file work/bundle/pr_body.md
