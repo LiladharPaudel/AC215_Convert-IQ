@@ -217,7 +217,7 @@ The 12 live-only skips require an active API and were verified separately. Light
 
 ### Run the tests
 
-Run these commands from the repository root with Python 3.11, uv, Node.js 20/npm and Docker Compose available. See [TESTING.md](docs/TESTING.md) for the TensorFlow-enabled run, expected counts, coverage scope and troubleshooting.
+Run these commands from the repository root with Python 3.11, uv, Node.js 24/npm and Docker Compose available. See [TESTING.md](docs/TESTING.md) for the TensorFlow-enabled run, expected counts, coverage scope and troubleshooting.
 
 ```bash
 # Backend lint and lightweight tests (no running API required)
