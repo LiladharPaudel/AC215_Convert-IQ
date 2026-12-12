@@ -1,5 +1,7 @@
+import json
 import pathlib
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -21,6 +23,29 @@ def test_predict_fault_episode():
     assert body["verdict"]["label"] == "Phase C disconnection"
     assert body["verdict"]["first_fault_cycle"] == 8
     assert len(body["cycles"]) == 40
+
+
+@pytest.mark.parametrize("filename,payload", [
+    ("zero.json", json.dumps([[0] * 60] * 2).encode()),
+    ("zero.csv", (",".join(["-0.0"] * 60) + "\n").encode()),
+])
+def test_zero_episode_rejected_before_prediction(filename, payload, monkeypatch):
+    from app import main
+
+    def unexpected_prediction(episode):
+        pytest.fail("An all-zero episode reached inference")
+
+    monkeypatch.setattr(main.BACKEND, "predict_with_ood", unexpected_prediction)
+    response = client.post("/api/predict", files={"file": (filename, payload)})
+    assert response.status_code == 422
+    assert "All three phases are zero" in response.json()["detail"]
+
+
+def test_zero_cycle_followed_by_signal_is_classified():
+    cycles = [[0] * 60, [0] * 59 + [0.001]]
+    response = client.post("/api/predict", files={"file": ("mixed.json", json.dumps(cycles))})
+    assert response.status_code == 200
+    assert len(response.json()["cycles"]) == 2
 
 
 def test_image_not_ready():

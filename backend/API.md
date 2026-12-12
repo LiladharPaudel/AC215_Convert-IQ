@@ -209,9 +209,53 @@ Added after the MS4 TF feedback. For the CNN, each cycle gets an energy score, `
 | --- | --- |
 | Normal cycles above the threshold (validation / test) | 5.0% / 4.99% |
 | Synthetic phase-A dropout cycles above the threshold | 63%; AUROC test vs dropout 0.75 |
+| Synthetic phase-B dropout cycles above the same threshold | 13,969 / 57,639 (24.24%) |
+| Synthetic phase-C dropout cycles above the same threshold | 44,017 / 57,639 (76.37%) |
 | Real sample episodes in `backend/sample_data/real_candidates` | none flagged |
 
-The threshold is used only when its `model_md5` matches the loaded model; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
+Each synthetic dropout zeros one channel across all 20 time steps of the same test cycles. Sensitivity was lowest for phase B. These are cycle-level detection rates.
+
+The threshold is used only when its `model_md5` matches the loaded model and its fitted temperature equals the serving temperature; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
+
+**Reproducing the MS5 comparison.** From the project root run
+`python ml/ms5/check_phase_dropout.py --data-dir /path/to/validation-and-test-files`
+in the ML environment. Both scores use the same 48 logits and serving temperature. Each has its own
+95th-percentile validation cutoff. Energy flagged 36,391 / 13,969 / 44,017 of
+57,639 cycles for A / B / C respectively. MSP (1 minus maximum calibrated
+probability) flagged 1,725 / 1,549 / 1,757. On the original cycles the counts
+were 2,877 for Energy and 2,869 for MSP.
+
+**Broader stress test.** Append `--stress-report /tmp/ood_results.csv` to the
+command above to reproduce the [per-case results](../ml/ms5/ood_stress_results.csv).
+The 70 transformations cover complete and partial channel loss, frozen readings,
+DC offsets, drift, gain, noise, spikes, clipping, polarity reversal, swapped
+channels, sample lag/hold, injected harmonics and a compound shift. The original
+test set is the control. Each case starts from the same 57,639 cycles. Amplitudes
+expressed in “scale” use the frozen preprocessing scale for the affected channel.
+Noise and spikes use a fixed seed. The scenario strengths are experimental settings.
+
+With clean-input Energy flags at 4.99%, the same detector flagged 55.63–87.69%
+under pairwise channel swaps, 20.52–41.96% under single-sample lag, and 4.20%
+when all channels were multiplied by 1.5. When all three channels were zeroed,
+every input became the same all-zero waveform and both methods flagged zero.
+MSP also exceeded Energy for a negative one-scale C offset (60.61% vs 49.24%).
+The upload validator now returns HTTP 422 before inference when all three phases are exactly zero throughout the analyzed episode. A zero cycle within an otherwise nonzero episode remains valid input. The stress results above describe the scores of the CNN itself.
+
+Percentages use all cycles in each case. For clipping, some inputs already fall
+within the clipping range; `changed_cycles` gives the number actually modified.
+New/lost Energy flags are paired against each original cycle. Scenarios share
+source data. Results describe sensitivity to these transformations; they do not
+estimate detection of unknown physical faults, unseen converter hardware or
+real operating regimes. Those require separately sourced and labeled evaluations.
+
+**Checking a GKE rollout.** In Logs Explorer, scope to the new API pod and
+container using the resource labels. Filter on
+`resource.type="k8s_container" AND jsonPayload.event="ood_load"`.
+Verify `enabled=true`, the expected calibration temperature and threshold.
+Run the sample request in section 3 against the deployed URL. Check that
+`ood` is populated and that the corresponding `predict` event reports the
+CNN backend and the same OOD flagged fraction. Record the deployed revision,
+pod, timestamp and response alongside the two log events.
 
 #### Episode verdict aggregation
 
