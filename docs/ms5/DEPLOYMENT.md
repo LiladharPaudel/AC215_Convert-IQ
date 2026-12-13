@@ -80,7 +80,15 @@ The commands and the results of our demo are in [SCALING.md](SCALING.md).
 
 If the change touched training code or data, add `[skip retrain]` to the merge messages, or it starts a training run.
 
-**Quickly, only if the live app is broken.** This goes back to the version before the current one. It has not been tested on our app:
+**Quickly, only if the live app is broken.** This goes back to the version before the current one. It has not been tested on our app.
+
+**If the model changed too,** restore its version first. `MODEL_VERSION` is stored in the `api-config` ConfigMap, and `rollout undo` does not change it, so the app could report the wrong model version. The previous version is the `model_version` in `models/cnn/metadata.json` at the last good commit. Replace `PREVIOUS_MODEL_VERSION` with it:
+
+```bash
+kubectl patch configmap api-config -n convert-iq --type merge -p '{"data":{"MODEL_VERSION":"PREVIOUS_MODEL_VERSION"}}'
+```
+
+Then go back to the previous version of the app:
 
 ```bash
 kubectl rollout undo deployment/api -n convert-iq
