@@ -62,7 +62,7 @@ export default function AssistantPanel({ result }) {
 
       {turns.length === 0 && (
         <div className="assistant-empty">
-          <p>Get a grounded explanation of <b>{result.verdict.label}</b>, with citations to converter papers and datasheets.</p>
+          <p>Get a grounded explanation of <b>{result.verdict.label}</b>, with cited passages from our reference documents.</p>
           <button type="button" className="btn primary sm" onClick={() => ask('')} disabled={!status || busy}>
             Explain this verdict
           </button>
