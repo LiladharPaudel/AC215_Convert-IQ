@@ -477,7 +477,7 @@ The app runs on Google Kubernetes Engine at http://35.255.157.87. A merge into `
 
 ## Deployment: Cloud Run
 
-The backend is deployed as `converter-iq-api` in `us-central1`. As verified November 28, revision `converter-iq-api-00003-fah` receives 100% of production traffic. The frontend still runs locally; Cloud Run is the API deployment.
+The backend is deployed as `converter-iq-api` in `us-central1`. As verified November 28, revision `converter-iq-api-00003-fah` receives 100% of production traffic. This is the Milestone 4 API deployment. Since Milestone 5, the whole app, including the frontend, runs on Kubernetes (see the section above).
 
 - [Live API docs](https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs)
 - [Health](https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health) and [RAG status](https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status)
