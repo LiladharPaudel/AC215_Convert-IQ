@@ -22,7 +22,7 @@ export default function DiagnosisPanel({ result, onReset }) {
   const v = result.verdict
   const pct = Math.round(v.confidence * 100)
   const hint =
-    pct >= 90 ? 'High confidence on a known class. Safe to act on without a manual waveform review.'
+    pct >= 90 ? 'High confidence on a known class. Still check the waveform and any warnings before acting.'
     : pct >= 70 ? 'Moderate confidence. Worth a quick look at the replay before acting.'
     : 'Low confidence. Treat as a prompt for engineering review, not a diagnosis.'
   // CNN only: energy-score check (result.ood); null for the rules backend
