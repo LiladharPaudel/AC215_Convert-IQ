@@ -2,7 +2,13 @@
 
 The backend (`api`) runs on Google Kubernetes Engine and can be scaled to more pods while the app stays online. On December 11, 2026 we scaled it from 1 pod to 3 and back to 1.
 
-Scaling is manual. Automatic scaling of pods is not set up.
+What is manual and what is automatic:
+
+| | How it works |
+|---|---|
+| Number of pods | Manual, with `kubectl scale`. Automatic scaling of pods is not set up |
+| Servers (nodes) | Automatic. GKE Autopilot adds machines when new pods need them |
+| Deployment | Automatic. A merge into `main` that changes the app deploys it after the CI checks pass ([`cd-gke.yml`](../../.github/workflows/cd-gke.yml)) |
 
 | | |
 |---|---|
