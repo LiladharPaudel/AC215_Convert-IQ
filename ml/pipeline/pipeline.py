@@ -108,9 +108,12 @@ def main():
                 fh.write(f"candidate_uri=gs://{BUCKET}/candidates/{run_id}\n")
         if a.wait:
             job.wait()
-            print(f"finished: {job.state}")
-            if "SUCCEEDED" not in str(job.state):
-                raise SystemExit(f"pipeline did not succeed: {job.state}")
+            state = job.state
+            name = getattr(state, "name", None) or str(state)
+            succeeded = "SUCCEEDED" in name or str(state) == "4"  # PipelineState.PIPELINE_STATE_SUCCEEDED == 4
+            print(f"finished: {name} ({'succeeded' if succeeded else 'not succeeded'})")
+            if not succeeded:
+                raise SystemExit(f"pipeline did not succeed: {name}")
 
 
 if __name__ == "__main__":

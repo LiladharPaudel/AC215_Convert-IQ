@@ -1,12 +1,14 @@
 # Automated ML workflow (Milestone 5, Section B)
 
-One GitHub Actions workflow, `.github/workflows/ml-retrain.yml`, turns a training-code or data change into a gated model promotion. Nothing in it uses a key file: GitHub logs in to GCP through Workload Identity Federation.
+The [retraining workflow](../../.github/workflows/ml-retrain.yml) evaluates a candidate and can propose a release for review. GitHub authenticates with Workload Identity Federation. The running service continues to use its deployed package throughout training and review.
 
 ## Trigger
 
-- Push to `milestone5` or `main` that changes training code or data pointers: `ml/src/**`, `ml/modeling/train_final_cnn.py`, `evaluate.py`, `inference.py`, `ml/pipeline/**`, `ml/Dockerfile`, `ml/pyproject.toml`, `ml/data/*.dvc`, `dvc.lock`.
-- Or the **Run workflow** button with `epochs` (3 for a plumbing run, 70 for a full one) and `promote` (open a PR if the gate passes).
-- `[skip retrain]` in the commit message skips it. Runs are serialised (one at a time).
+- Push to `milestone5` or `main` touching a watched path. These include `ml/src/**`, `ml/pipeline/**`, the training, evaluation and inference scripts in `ml/modeling/`, `ml/Dockerfile`, `ml/pyproject.toml`, `ml/uv.lock`, `ml/data/*.dvc` and `dvc.lock`. The workflow lists the exact paths.
+- For an eligible push, include `[skip retrain]` in the head commit message to suppress training. For a merge, put it in the merge title. Runs are serialized.
+- Manual dispatch accepts `candidate` (`train` or `live`), `epochs` (default 70) and `promote` (default true). Choose `live` to skip training and evaluate the checked-out serving package against itself. Disable `promote` for evaluation without a PR. A dry run with promotion enabled writes artifacts and can create a PR.
+
+The separate [authentication check](../../.github/workflows/gcp-auth-check.yml) verifies GitHub access to Google Cloud. See the [successful run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48930764743).
 
 ## Jobs
 
@@ -14,18 +16,31 @@ One GitHub Actions workflow, `.github/workflows/ml-retrain.yml`, turns a trainin
 train ──► gate ──► promote (only if the gate passed)
 ```
 
-**train** (up to 5.5 h): builds the `ml` image for this commit and pushes it to Artifact Registry (`:<sha>` and `:latest`), stages the raw JSON in the bucket if missing, submits the Vertex AI pipeline (`ml/pipeline/pipeline.py --submit --wait --image …`) and blocks until it finishes, then snapshots the outputs to `gs://<bucket>/candidates/<run id>/` because the next run overwrites `vertex/processed/`.
+### Train
 
-**gate** (~10 min): pulls the DVC-pinned validation and test split, downloads the candidate, exports pre-softmax logits for the candidate **and** for the live model with the same script (`ml/ms5/export_logits.py`), fits the candidate temperature on validation only (`ml/ms3/temperature_scaling_logits.py`), and runs `ml/ms5/model_quality_gate/quality_gate.py`: macro-F1 must be at least the higher of the frozen MS4 baseline and the live model; top-label ECE at most the lower; each of the 48 classes keeps recall within 3 points or 10% of the better reference. If it passes, the OOD energy threshold is refitted for the candidate (`ml/ms4/fit_ood_threshold.py`). The gate report, temperature and bundle are uploaded as the `candidate-<run id>` artifact and summarised on the run page. A rejection fails the job and the live model is kept.
+For a push or a manual run with `candidate=train`, the workflow builds the ML image and runs preprocessing, training and evaluation on Vertex AI. It snapshots the outputs under a unique run ID before another execution can overwrite the shared output folder. For `candidate=live`, the workflow stages the serving bundle directly and skips Vertex training.
 
-**promote**: `ml/ms5/promote_candidate.py` writes everything the serving side and the artifact tests expect: `models/cnn/` files, `metadata.json` (checksums, version `cnn-k5-a040-T<t>-<md5[:8]>`, DVC pointer), `MODEL_VERSION` in `docker-compose.yml`, a new DVC pointer pushed to the remote, and `ml/results/ms5/<name>/` with the evidence. It opens a pull request into the integration branch. **Merging that PR, then `main`, is the deployment** (Section A's deploy-on-merge). Closing it rejects the candidate with no effect on the live app.
+### Gate
 
-## Why this shape
+The workflow uses [one exporter](../../ml/ms5/export_logits.py) for the candidate and the reference bundle at `models/cnn/` in the checked-out commit. The reference comes from Git. Confirm its version against `/api/health` before a real promotion, particularly if `milestone5` is ahead of `main`.
 
-- The gate compares against the model that is actually live (`models/cnn/`), not a stored number, so it still works after several promotions.
-- Candidate and live logits come from one script on one pinned split; the policy checks the split's SHA-256.
-- Promotion is a reviewable PR, not a direct deploy. CI on the PR re-runs the artifact-integrity tests (checksums, version string, compose pin, OOD `model_md5`), so an inconsistent promotion cannot merge.
-- The OOD threshold is model-specific; the API disables the check if the md5 does not match, so it is refitted in the same run.
+The [gate](../../ml/ms5/model_quality_gate/quality_gate.py) verifies the pinned validation inputs by SHA-256. It evaluates 58,227 cycles across the 48 original classes after fitting the candidate temperature on validation logits. The held-out test set is reserved for reporting.
+
+| Validation metric | Passing condition | Absolute tolerance |
+| --- | --- | --- |
+| Macro-F1 | At least the higher of frozen and reference macro-F1 | `1e-6` |
+| Top-label expected calibration error (15 bins) | At most the lower of the two errors | `1e-6` |
+| Recall for each class | At least `max(r - 0.03, 0.90 * r)`, where `r` is the higher recall for that class | `1e-12` |
+
+All checks must pass. The [policy](../../ml/ms5/model_quality_gate/README.md) explains why small numerical differences between builds need a tolerance. The workflow saves available evidence in the `candidate-<run id>` artifact. On rejection the gate job fails, promotion is skipped and the deployed model stays in place. A pass triggers a fresh energy threshold fit tied to the candidate model and temperature.
+
+### Promotion and deployment
+
+A passing push run proceeds to promotion. A manual run also requires `promote=true`. The [promotion script](../../ml/ms5/promote_candidate.py) packages the model, scale and temperature in DVC. It updates `models/cnn/` including the OOD threshold and metadata, the Compose version, the DVC pointer and the results. The workflow opens a PR into `milestone5`.
+
+Check for CI on the promotion PR. In the dry run a reviewer closed and reopened the generated PR to start the checks. Verify the artifact checks and live API tests before deciding. Close any dry-run PR without merging. For an approved release, merge the promotion into `milestone5` and coordinate the separate merge into `main`. The [deployment workflow](../../.github/workflows/cd-gke.yml) reads the DVC pointer and model version from `models/cnn/metadata.json`.
+
+The promotion script records the run ID and source commit. It sets `wandb_run` to `null`. Use the [gate evidence](../../ml/results/ms5/gate-runs/README.md) to trace MS5 runs and the [modeling guide](../../ml/modeling/README.md#experiment-tracking) for optional W&B logging.
 
 ## Local dry run of the gate (no Vertex)
 
@@ -41,3 +56,9 @@ Live against itself must print `pass`.
 ## GCP setup (done once by the project owner)
 
 Service account `github-actions@omega-scope-507518-s3.iam.gserviceaccount.com` with `aiplatform.user`, `artifactregistry.writer`, `container.developer`, `storage.objectAdmin`, `logging.viewer`, and `serviceAccountUser` on the compute service account the pipeline runs as. Workload Identity pool `github`, provider `github-oidc`, attribute condition `assertion.repository == 'LiladharPaudel/AC215_Convert-IQ'`. Repository variables `GCP_WIF_PROVIDER` and `GCP_SA_EMAIL` (resource names, not secrets). `gcp-auth-check.yml` proves the login.
+
+## Dry run and operational notes
+
+Both training runs completed on Vertex AI. The three-epoch candidate failed macro-F1 and 36 recall checks. The 70-epoch candidate improved macro-F1 from 0.6567 to 0.6591, but ECE rose from 0.0522 to 0.0550 and eight classes missed their recall floors. The gate rejected both.
+
+On December 13, [run 49054744418](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49054744418) used `candidate=live`. It passed the gate, refitted the OOD threshold and generated [PR #55](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/55). CI passed after reopening. The team closed the PR unmerged. The dry run verified the path through PR creation and testing. It did not deploy a new candidate.

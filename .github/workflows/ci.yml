@@ -64,7 +64,7 @@ jobs:
 
   backend:
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true' }}
+    if: ${{ github.event_name == 'pull_request' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true' }}
     uses: ./.github/workflows/ci-backend.yml
 
   ml:

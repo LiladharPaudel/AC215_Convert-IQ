@@ -31,3 +31,7 @@ coverage.xml
 
 # Local W&B experiment logs
 /wandb/
+
+# GitHub Actions scratch and credential-config files (never commit)
+gha-creds-*.json
+/work/

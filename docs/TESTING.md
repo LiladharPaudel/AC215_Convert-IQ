@@ -2,7 +2,7 @@
 
 ## 1. Test scope and prerequisites
 
-This guide describes how to reproduce the MS4 tests without deploying anything to Google Cloud. Run it from a checkout containing both the MS4 model integration and documentation changes. Results below combine November 27–28, 2026 local runs, the subsequent PR #18 CI review and PR #19 ML helper tests. Earlier PR #17 and #18 revisions passed all 16 checks including E2E; PR #19 reports all eight jobs green. Verify the latest PR revisions and final integrated GitHub Actions run separately.
+Use sections 3–6 for local tests and section 7 for an optional check of the deployed API. The local suites run independently of GKE. See [MS5 evidence](PROJECT_LINKS.md#milestone-5) for release checks, the model gate and monitoring results. Record the commit and environment with each result.
 
 Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 24 and npm for native frontend tests; Docker with Compose v2 for live API, browser and image tests. The CNN serving artifacts are tracked in `models/cnn/`, so ordinary local prediction and the automated tests do not require DVC pull, GCP credentials, W&B or a training dataset. Real Gemini calls require authorized Vertex access and a populated index; see [deployment instructions](../mlops/README_DEPLOY.md). Do not commit credentials.
 
@@ -12,7 +12,7 @@ Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 2
 | Backend integration | `backend/tests/integration/test_api.py`, `test_observability.py` | pytest / HTTPX; routes and structured logging |
 | Artifact/build validation | `backend/tests/unit/test_vertex_artifacts.py` | pytest; checksums, version consistency and rejection of invalid build inputs; isolated temporary fixtures, no real Docker invocation |
 | Real CNN | `backend/tests/unit/test_serving.py::test_real_cnn_artifact` | pytest + TensorFlow; actual Vertex serving files and inference, not a fake model |
-| Live API | `backend/tests/integration/test_live_api.py` | pytest / HTTPX; actual API/CNN, invalid input and eight labeled real sample episodes |
+| Live API | `backend/tests/integration/test_live_api.py` | pytest / HTTPX; actual API/CNN, invalid input and eight labeled simulated episodes from the held-out test split |
 | ML | `ml/modeling/test_*.py` | pytest; preprocessing, metrics, calibration, mapping, validation, baseline training helpers, CNN training helpers (fake TensorFlow), mocked W&B |
 | Frontend | `frontend/src/**/*.test.{js,jsx}` | Vitest, React Testing Library, jsdom; nine files |
 | Browser system tests | `frontend/e2e/diagnosis.spec.js`, `bad-file.spec.js` | Playwright Chromium; seven user-flow tests |
@@ -22,21 +22,17 @@ Unit tests check isolated functions and components. Integration tests check inte
 
 ## 2. Measured results and acceptance criteria
 
-| Suite / metric | Observed result | Scope / notes |
-|---|---|---|
-| Backend lint | Pass | Ruff |
-| Backend lightweight CI (PR #18) | 95 passed, 13 skipped; 94.91% | `backend/app`; no TensorFlow / live API during coverage run |
-| Final Backend suite with TensorFlow | **96 passed, 12 skipped; 95.80%** | 108 collected, zero failures; 753 of 786 statements executed; 12 live-only tests run separately |
-| New artifact validation | 8 passed | Included in the 96, not additional unique tests |
-| Real CNN artifact | 1 passed | Included in the 96; TensorFlow 2.21.0, Keras 3.15.1 |
-| ML (PR #19) | **50 passed; 68.73%** | `ml/modeling`; 244 of 355 statements executed; fake TensorFlow for CNN helpers, no actual training |
-| Frontend lint and tests | **36 passed** across nine files | Statements 97.41%, branches 89.01%, functions 70.83%, lines 97.41% |
-| Live API | 12/12 passed in each tested environment | Local Compose, local Cloud Run image, tagged cloud candidate, production URL |
-| Local/cloud predictions | Eight sample episodes matched | Episode labels, cycle labels, fault IDs and returned episode confidence; maximum confidence difference 0.0 |
-| Cloud RAG | Candidate request passed | Five retrieved passages, successful embedding and generation logs; production index status checked after promotion |
-| Browser E2E | Seven passed | Green in the final integrated `milestone4` CI run ([run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902)) |
+The MS5 requirement is **at least 70% line coverage for the API and backend**. Record coverage for `backend/app` from the backend pytest job. The separate live API job checks the running service. It does not add its requests to the unit job's coverage file.
 
-The [official MS4 requirements](https://harvard-iacs.github.io/2026-AC215/milestone4/) set a minimum 50% coverage for API/backend and require manual test instructions. This project additionally enforces 50% for ML modeling and for each frontend coverage metric. The local TensorFlow-enabled Backend result differs from lightweight CI: PR #18 reported 95 passed / 13 skipped without TensorFlow. PR #19 increased ML coverage from 52.39% to 68.73%.
+| Check | Recorded result | Scope |
+| --- | --- | --- |
+| Backend coverage | [CI #165](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49073730750) covered 809 of 847 statements (95.51%) | See [section 9](#9-uncovered-code-and-limitations) for the remaining 38 statements. |
+| GKE release | [CI #131](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48934189027) passed all 12 live API checks | Deployment after merge to `main`. |
+| Frontend | 38 tests across nine files, 97.26% lines and statements, 88.17% branches, 70.83% functions | Local Node.js 24 validation for [#40](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/40). |
+| Browser | [Node.js 24 CI](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48916990287) passed seven Playwright cases | Chromium against the Compose stack. |
+| Model checks | [Two retrains rejected, one dry run passed](../ml/results/ms5/gate-runs/README.md) | These runs exercise the release policy separately from code coverage. |
+
+Each row records a specific run. For the submitted revision, use section 8.1 to check the commit, job outcomes and skip reasons. The [MS4 results](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json) remain available for comparison.
 
 ## 3. Run tests manually — Backend and ML (no Docker required)
 
@@ -49,7 +45,7 @@ cd backend
 uv sync --locked
 uv run --locked ruff check .
 uv run --locked pytest --cov=app --cov-report=term-missing \
-  --cov-report=xml --cov-fail-under=50 -rs \
+  --cov-report=xml --cov-fail-under=70 -rs \
   --junitxml=backend-tests.xml
 cd ..
 ```
@@ -79,17 +75,17 @@ KERAS_BACKEND=tensorflow uv run --locked --managed-python --python 3.11 \
 
 Expect **1 passed**, not skipped. The test loads the serving model, scale, temperature and mapping; verifies the model version and temperature; and exercises a 40-cycle episode with valid class labels, confidences and 48-class fault IDs. TensorFlow wheel availability varies by architecture. On Linux AMD64 the deployed image uses `tensorflow-cpu==2.21.0`; a compatible environment is required.
 
-In the same `backend/` directory, reproduce the final local coverage run:
+In the same `backend/` directory, run coverage with TensorFlow enabled:
 
 ```bash
 KERAS_BACKEND=tensorflow uv run --locked --managed-python --python 3.11 \
   --with 'tensorflow==2.21.0' --with 'keras==3.15.1' \
   pytest --cov=app --cov-report=term-missing --cov-report=xml \
-  --cov-fail-under=50 -rs --tb=short --junitxml=backend-final-tests.xml
+  --cov-fail-under=70 -rs --tb=short --junitxml=backend-final-tests.xml
 cd ..
 ```
 
-Expect 96 passed, 12 skipped with no live API running, and approximately 95.80% coverage for this revision. Preserve `backend/coverage.xml` if comparing runs because subsequent coverage runs overwrite it. The real CNN test executes genuine inference and is an integration check even though it lives in the unit-test directory.
+Verify that the real CNN test ran and inspect any live-only skips. Run the live suite separately in section 5.2. Preserve `backend/coverage.xml` if comparing runs because subsequent coverage runs overwrite it. The real CNN test executes genuine inference and is an integration check even though it lives in the unit-test directory.
 
 ### 3.3 ML modeling tests
 
@@ -102,7 +98,7 @@ uv run --no-project --python 3.11 \
 cd ..
 ```
 
-Expect 50 passed and 68.73% coverage after integrating PR #19; report: `ml/coverage.xml`. `ml/pyproject.toml` sets the coverage scope to `modeling`, excludes test files, and enforces the 50% floor. The CNN helper tests use a fake TensorFlow module to verify scaling, class weighting, layer configuration and callback behavior; this lightweight command does not execute the real training loop. It does not measure coverage of `ml/ms4/compare_temperatures.py`.
+MS4 PR #19 recorded 50 passed and 68.73% coverage. For this checkout, inspect `ml/coverage.xml`. `ml/pyproject.toml` sets the coverage scope to `modeling`, excludes test files, and enforces the 50% floor. The CNN helper tests use a fake TensorFlow module to verify scaling, class weighting, layer configuration and callback behavior; this lightweight command does not execute the real training loop. It does not measure coverage of `ml/ms4/compare_temperatures.py`.
 
 ## 4. Run tests manually — Frontend (no API required for unit tests)
 
@@ -116,7 +112,7 @@ npm run build
 cd ..
 ```
 
-Expect 36 passed in nine files and the coverage metrics in section 2; `frontend/coverage/` contains the report. Vite uses V8 coverage and enforces 50% across statements, branches, functions and lines. The production web image build is separate from these tests.
+Compare the observed test count and coverage to the Node.js 24 run in section 2. `frontend/coverage/` contains the report. Vite uses V8 coverage and enforces 50% across statements, branches, functions and lines. The production web image build is separate from these tests.
 
 If Node/npm is not installed on the host, the unit/lint/build commands can also be run in a temporary Node 24 Docker environment. The following is an alternative build recipe (the November 27 unit-test run used a local Docker test image; this exact recipe has not been rerun):
 
@@ -156,7 +152,7 @@ Open <http://localhost:5173> (frontend), <http://localhost:8000/docs> (Swagger) 
 curl -fsS http://localhost:8000/api/health
 ```
 
-Wait until the API is ready. Require `status: ok`, `model_backend: cnn` and `model_version: cnn-k5-a040-T1.01-40ba3cb5`. The rules fallback is not acceptable for validating this CNN. A fresh clone can predict without cloud credentials. The Assistant is normally unavailable until its index is populated and authorized Vertex access configured.
+Wait until the API is ready. Require `status: ok`, `model_backend: cnn` and a `model_version` matching [the checked-out metadata](../models/cnn/metadata.json). The rules fallback is not acceptable for validating this CNN. A fresh clone can predict without cloud credentials. The Assistant is normally unavailable until its index is populated and authorized Vertex access configured.
 
 ### 5.2 Execute the live regression suite
 
@@ -166,7 +162,7 @@ Wait until the API is ready. Require `status: ok`, `model_backend: cnn` and `mod
   --junitxml=live-api-tests.xml)
 ```
 
-Require **12 passed, no skips**: health, a 40-cycle sample prediction, malformed input HTTP 422, real CNN backend, and eight real sample episode classifications. The test module explicitly skips if no API answers, so inspect counts, not just the process exit code.
+Require **12 passed, no skips**: health, a 40-cycle sample prediction, malformed input HTTP 422, CNN backend, and classification of eight [simulated test episodes](../README.md#dataset-and-sample-recordings). The test module explicitly skips if no API answers, so inspect counts, not just the process exit code.
 
 ### 5.3 Manual API and UI acceptance checks
 
@@ -186,9 +182,11 @@ curl -fsS -F 'file=@backend/sample_data/real_candidates/episode_ac_grid_short_ci
 | Pause waveform playback and click a timeline bar | Current cycle and displayed features update |
 | Open History, then reopen a diagnosis | Previous analysis opens during this session (history is not durable storage) |
 | Upload malformed JSON with a `mea_value` containing only three values, or a non-JSON file | Visible error; upload screen remains usable |
+| Upload a single JSON record containing 60 zeros in `mea_value` | HTTP 422. A zero cycle alone does not invalidate a longer nonzero episode. |
+| Inspect `ood` on a CNN sample | Check the method, threshold, fraction and warning flag. A null value means the screen was unavailable. |
 | Observe Assistant on fresh credential-free clone | Knowledge-base-unavailable message; CNN prediction still works |
 
-The healthy and short-circuit uploads were manually checked on November 27. Other rows describe acceptance checks to reproduce, not additional newly observed results. Displayed confidence is rounded and is not a guarantee of safety or correctness.
+The healthy and short-circuit uploads were manually checked on November 27. Other rows describe acceptance checks to reproduce, not additional newly observed results. Review the waveform and input warnings even when the displayed confidence is high. A high score can accompany an incorrect prediction.
 
 ## 6. Run tests manually — Browser E2E
 
@@ -217,17 +215,17 @@ Do not delete shared volumes or stop Cloud Run as part of testing.
 
 ## 7. Optional cloud API and RAG verification (no redeployment)
 
-This is an authenticated-service maintainer check; ordinary local tests need no cloud access. Use the approved existing service and be aware that an actual Gemini request consumes project quota and may incur charges. The November 28 rollout used the tagged candidate for RAG generation and the production URL for post-promotion health, RAG status and all 12 API tests.
+The default URL below checks the GKE demo. Run only with the team's approval for live tests. Use the bundled samples. The optional assistant request uses Vertex AI quota. The MS4 Cloud Run service is the backup API. Verify its model and settings separately if testing that environment.
 
 ```bash
-CLOUD_URL=https://converter-iq-api-2ceexqz75q-uc.a.run.app
+CLOUD_URL=http://35.255.157.87
 curl -fsS "$CLOUD_URL/api/health"
 curl -fsS "$CLOUD_URL/api/rag/status"
 (cd backend && API_BASE_URL="$CLOUD_URL" EXPECTED_MODEL_BACKEND=cnn \
   uv run --locked pytest tests/integration/test_live_api.py -v -rs)
 ```
 
-Require correct CNN version/backend, available index, 21 chunks, `gemini-embedding-001` and 12 tests passed. This does not by itself verify retrieval or generation. For a real RAG request, use the approved candidate or service URL as `BASE_URL` below:
+Compare the backend and version with [serving metadata](../models/cnn/metadata.json). Require 12 live tests with no skips. Check the index and embedding model separately before testing the assistant. For the packaged index, compare the returned source names with the [two indexed reference documents](DESIGN.md#5-rag-data-flow-and-sequence). This does not by itself verify retrieval or generation. For a real RAG request, use the approved candidate or service URL as `BASE_URL` below:
 
 ```bash
 cd backend
@@ -242,7 +240,8 @@ r = httpx.post(base + '/api/predict', files={'file': (sample.name, sample.read_b
 r.raise_for_status()
 p = r.json()
 assert p['model_backend'] == 'cnn'
-assert p['model_version'] == 'cnn-k5-a040-T1.01-40ba3cb5'
+import json
+assert p['model_version'] == json.loads(Path('../models/cnn/metadata.json').read_text())['model_version']
 request = {'verdict': p['verdict'], 'episode': p['episode'], 'in_distribution': p['in_distribution'], 'question': 'Explain this fault and the evidence supporting the diagnosis, citing the retrieved sources.', 'k': 5}
 r = httpx.post(base + '/api/rag/explain', json=request, timeout=180)
 r.raise_for_status()
@@ -257,7 +256,7 @@ PY
 cd ..
 ```
 
-This is a reproduction recipe for the successful candidate smoke test; a new response can vary. Inspect citations and retrieved text for relevance rather than asserting a particular answer string. The candidate's `gemini_call` logs recorded successful `embed` and `generate` calls (749.1 ms and 3321.1 ms, respectively). These are single-call observations, not benchmark averages. See [deployment instructions](../mlops/README_DEPLOY.md) for authorized build/revision operations and rollback.
+Inspect the citations and passages for relevance. A successful response only establishes that the retrieval and generation path worked for that request. See the [monitoring evidence](PROJECT_LINKS.md#input-screening-and-service-monitoring) for the separate synthetic alert drill.
 
 ## 8. Continuous integration and coverage artifacts
 
@@ -266,94 +265,89 @@ flowchart TD
     Push[Push or pull request] --> CI[ci.yml]
     CI --> B[ci-backend.yml: Ruff and pytest]
     B --> L[Live API: Compose and real CNN]
-    CI --> M[ci-ml.yml: lightweight pytest]
+    CI --> M[ci-ml.yml: Ruff and lightweight pytest]
     CI --> F[ci-frontend.yml: ESLint, Vitest and build]
-    F --> E[ci-e2e.yml: Compose and Playwright]
+    CI --> E[ci-e2e.yml: Compose and Playwright]
     CI --> D[ci-build.yml: independent image matrix]
     D --> DM[ML image]
     D --> DA[API image]
     D --> DW[Web image]
 ```
 
-Five reusable workflows expand into eight jobs. Backend lightweight coverage precedes live API tests; E2E depends on frontend. The image matrix independently builds and smoke-checks ML, API and web. The E2E workflow's legacy step label saying rules backend is not the runtime setting; Compose selects CNN. In the final submitted branch, inspect all jobs on [GitHub Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions). Download `backend-coverage`, `ml-coverage`, `frontend-coverage`, and `playwright-report` from the corresponding run. These artifacts are from CI; the local XML reports and JSON summaries are a separate evidence source. Confirm the real CNN live tests did not skip and record the final integrated commit and run link before submission.
+The [CI workflow](../.github/workflows/ci.yml) runs backend and live API tests on every pull request, including documentation-only changes. The [backend workflow](../.github/workflows/ci-backend.yml) runs Ruff and pytest first. If both pass and coverage of `backend/app` reaches 70%, the live API job starts the Docker Compose stack. Confirm that all 12 live tests passed without skips.
 
-### 8.1 Find coverage in GitHub Actions (submitted MS4 revision)
+On pushes, backend selection still depends on changes to backend inputs or workflows. ML, frontend, browser tests and image builds keep their own path filters. Browser tests wait for the frontend job and can also run when a backend-only change skips that job. For a full test run without deployment, dispatch CI manually with `deploy` unchecked.
 
-The Canvas submission is [`1ccebb3`](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/1ccebb3bb8ce0d19d994797c43a6be839a62bf10). Its [push CI run 47217281649](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) completed successfully, as verified by `gh run list` on December 6, 2026. The [pull-request event run 47217290117](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217290117) also completed successfully for the same reported head SHA. Use the **push run** as the submission evidence. These links are pinned to the submitted revision, not to future documentation commits.
+[Application deployment](../.github/workflows/cd-gke.yml) follows passing checks on qualifying changes to `main`. Deployment is skipped on pull requests. [Model retraining](ms5/ML_WORKFLOW.md) uses a separate workflow triggered by matching pushes to `milestone5` or `main` or by manual dispatch. The `candidate=live` mode skips training. A passing dry run with promotion enabled opens a review PR that should be closed without merging.
 
-1. Open the [submitted CI run Summary](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) and confirm the commit SHA, event (`push`) and successful conclusion. The run overview lists the expanded jobs; select the relevant job to inspect its steps.
-2. For backend, open **backend / Lint and test (backend)** and expand **Run tests with coverage**. Read the pytest totals, coverage `TOTAL` and missing-line column. The backend workflow prints the report to the job log and uploads XML; it does not write a custom coverage table to `$GITHUB_STEP_SUMMARY`.
-3. For ML, open **ml / Unit tests (ml/modeling)** and expand **Run ML tests with coverage (numpy, scikit-learn and pytest only, no TensorFlow)**. Inspect the test totals and coverage report. This workflow also prints coverage to the log and uploads XML, rather than generating a custom job summary table.
-4. For frontend, open **frontend / frontend**. Inspect the **Frontend coverage (vitest, v8)** table on the run/job summary and the **Unit tests with coverage (fails below 50%)** step log. The **Coverage summary to job page** step appends the extracted table to `$GITHUB_STEP_SUMMARY` using `coverage-summary.txt`.
-5. Return to the run Summary and find the Artifacts section. Download the relevant report while it is retained. Artifacts may expire; if a report is unavailable, consult retained logs or reproduce the checks using sections 3–6. Do not describe an expected result as an observed result.
+### 8.1 Find coverage in GitHub Actions
 
-| Suite | Coverage reference from section 2 | Scope / minimum | Downloadable artifact | Workflow |
-|---|---|---|---|---|
-| Backend | 94.91% (lightweight CI); 95.80% (separate local TF run) | `app`, statements; 50% | `backend-coverage`: `backend/coverage.xml` | [ci-backend.yml](../.github/workflows/ci-backend.yml) |
-| ML | 68.73% | `modeling`, excluding test files; 50% | `ml-coverage`: `ml/coverage.xml` | [ci-ml.yml](../.github/workflows/ci-ml.yml) |
-| Frontend | 97.41% statements/lines; 89.01% branches; 70.83% functions | Configured `src` scope; 50% for each of four metrics | `frontend-coverage`: `frontend/coverage/` (HTML, LCOV); 14-day retention | [ci-frontend.yml](../.github/workflows/ci-frontend.yml) |
-| Browser E2E | Seven passing cases (section 2) | Browser flows, not a source-coverage measurement | `playwright-report` | [ci-e2e.yml](../.github/workflows/ci-e2e.yml) |
+1. Open [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/workflows/ci.yml). Match the run to the branch, event and commit being reviewed. Check the job list for skips.
+2. Inspect the job summaries, then open the corresponding test steps to see failures, skipped tests and missing lines. The table identifies the reports available from jobs that ran.
+3. Open **Live API tests (docker compose)** and confirm all 12 live tests ran. A skip caused by an unavailable API is a gap in evidence. Check the browser report separately when E2E ran.
 
-The numerical references above are the measured results already documented in section 2; the success status of the submitted run was verified separately. Inspect that run's logs/artifacts to confirm its exact test counts and coverage; no new coverage values are asserted here.
+| Job | Measured scope | Report |
+| --- | --- | --- |
+| [Backend](../.github/workflows/ci-backend.yml) | `backend/app`, MS5 minimum 70% | `backend-coverage` contains `coverage.xml` |
+| [ML](../.github/workflows/ci-ml.yml) | `ml/modeling` excluding tests, minimum 50% | `ml-coverage` contains `coverage.xml` |
+| [Frontend](../.github/workflows/ci-frontend.yml) | Configured `src` scope, 50% each for statements, branches, functions and lines | `frontend-coverage` includes HTML and LCOV |
+| [Browser](../.github/workflows/ci-e2e.yml) | End-to-end behavior | `playwright-report` |
 
-Optional GitHub CLI navigation from the repository root (read-only, authenticated):
+The ML helper coverage figure excludes `ml/ms5/`. Review the [gate reports](../ml/results/ms5/gate-runs/README.md) and the [OOD stress test](../ml/ms5/ood_stress_results.csv) for evidence about those workflows.
+
+To inspect the backend result from section 2 with GitHub CLI, run the following from the repository root. For a new review, replace the example ID with the run for the PR commit.
 
 ```bash
-gh run view 47217281649 --json headSha,event,status,conclusion,jobs
-gh run view 47217281649 --web
-# Download only the available coverage artifacts to a separate temporary directory.
-REPORT_DIR="$(mktemp -d)"
-gh run download 47217281649 -n backend-coverage -n ml-coverage -n frontend-coverage -D "$REPORT_DIR"
-find "$REPORT_DIR" -type f
+gh run view 49073730750 --json headSha,event,status,conclusion,jobs
+gh run view 49073730750 --log | grep -E 'backend / Lint and test.*(TOTAL|Total coverage)'
 ```
 
-**Interpretation and gates:** pytest-cov measures executed statements within the selected Python source scope; missed statements reduce coverage. Vitest/V8 reports statements, branches, functions and lines separately. A skipped test has not executed its assertions; a passing test does not imply all code paths were exercised. Backend uses `--cov-fail-under=50` in its workflow; ML uses `fail_under = 50` in [ml/pyproject.toml](../ml/pyproject.toml); frontend uses `thresholds` in [frontend/vite.config.js](../frontend/vite.config.js). Each threshold is intended to fail the corresponding test command when unmet. The frontend CI uses `tee` to capture output, so propagation of a failing test command through that pipeline depends on shell pipeline failure handling; verify this when changing the workflow. Coverage is neither classification accuracy nor evidence that full CNN training was tested. The 50% API/backend minimum is the course requirement; the project additionally configures ML and frontend minimums.
+**Interpretation and gates:** pytest-cov measures executed statements within the selected Python source scope; missed statements reduce coverage. Vitest/V8 reports statements, branches, functions and lines separately. A skipped test has not executed its assertions; a passing test does not imply all code paths were exercised. Backend uses `--cov-fail-under=70` in its workflow; ML uses `fail_under = 50` in [ml/pyproject.toml](../ml/pyproject.toml); frontend uses `thresholds` in [frontend/vite.config.js](../frontend/vite.config.js). Each threshold is intended to fail the corresponding test command when unmet. The frontend CI uses `tee` to capture output, so propagation of a failing test command through that pipeline depends on shell pipeline failure handling; verify this when changing the workflow. Coverage is neither classification accuracy nor evidence that full CNN training was tested. The 70% API/backend minimum is the Milestone 5 requirement; the project additionally configures ML and frontend minimums.
 
 ### 8.2 Linting configuration and CI execution
 
-Linting performs static code checks before runtime tests. It is distinct from formatting, unit tests, coverage and model evaluation. The submitted revision (`1ccebb3`) uses two linters. This section documents that baseline. Separate post-review branches contain proposed ML Ruff, CI path-filter and coverage summary improvements that have not yet been merged.
+The backend and ML jobs use Ruff. The frontend job uses ESLint. Each job runs lint before its tests.
 
 | Component | Configuration and enabled checks | CI execution |
 |---|---|---|
 | Backend (Python) | [backend/pyproject.toml](../backend/pyproject.toml), `[tool.ruff.lint]`, `select = ["E4", "E7", "E9", "F", "I"]`: selected pycodestyle import/statement/runtime-related errors, Pyflakes checks (e.g. undefined names and unused imports), and import ordering. Ruff is a dev dependency. | [ci-backend.yml](../.github/workflows/ci-backend.yml): working directory `backend`, `uv sync --locked`, then `uv run ruff check .`, before pytest. Lint violations make the lint command fail. |
 | Frontend (JavaScript/React) | [frontend/eslint.config.js](../frontend/eslint.config.js): ESLint recommended rules plus React and React Hooks recommended rules, ECMAScript 2022 modules/JSX, browser/Node globals and Vitest globals in test files. Unused variables/arguments are errors except names starting with `_`; unknown React properties are errors except `capture`; `react/react-in-jsx-scope` and `react/prop-types` are disabled. Build, dependency, coverage and test-report directories are ignored. | [frontend/package.json](../frontend/package.json): `lint` runs `eslint . --max-warnings 0`. [ci-frontend.yml](../.github/workflows/ci-frontend.yml) installs locked dependencies with `npm ci`, runs `npm run lint`, then tests and build. Warnings as well as errors can fail lint. |
-| ML (Python) | [ml/pyproject.toml](../ml/pyproject.toml) currently configures coverage, not Ruff. | [ci-ml.yml](../.github/workflows/ci-ml.yml) runs lightweight pytest with NumPy/scikit-learn, without TensorFlow. Adding ML Ruff is a follow-up recommendation, not an implemented MS4 feature. |
+| ML (Python) | [ml/pyproject.toml](../ml/pyproject.toml) selects E4, E7, E9, F and I and excludes `ms3` and `experiments`. | [ci-ml.yml](../.github/workflows/ci-ml.yml) runs Ruff before the lightweight pytest suite. |
 
 Reproduce lint locally without training, Docker or cloud credentials (from the repository root):
 
 ```bash
 (cd backend && uv sync --locked && uv run --locked ruff check .)
+(cd ml && uvx --from "ruff>=0.17.5" ruff check .)
 (cd frontend && npm ci && npm run lint)
 ```
 
-For CI evidence, open the [submitted run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649), select the backend or frontend lint/test job, and expand **Lint with ruff** or **Lint**, respectively. Inspect the configuration files alongside the commands to understand which rules are active. The top-level [ci.yml](../.github/workflows/ci.yml) invokes the reusable workflows on push and pull request without path filters at this revision. Component-aware triggering is a separate follow-up improvement.
+### 8.3 Review the release
 
-### 8.3 Shared technical review checklist (post-meeting)
-
-Each team member should perform these checks, not merely read the reported percentages:
-
-- [ ] Open the submitted CI run, verify its SHA and identify the eight expanded jobs.
-- [ ] Locate frontend coverage in the summary and backend/ML coverage in job logs or artifacts; explain the coverage scope, minimum and skipped tests.
-- [ ] Open Ruff and ESLint configurations; explain at least one enabled rule family, the lint commands and why a violation fails CI.
-- [ ] Reproduce the lint commands locally and locate the manual testing commands in sections 3–6.
-- [ ] Trace the [end-to-end data flow](DESIGN.md#32-end-to-end-data-flow), distinguishing offline training/versioning from online inference.
-
-These checks provide a common study reference; completion is individual and is not asserted by this documentation update.
+- Match the CI run to the revision under review. Check the coverage scopes, thresholds and skip reasons in section 8.1.
+- Reproduce the lint commands in section 8.2 and identify the rules behind any failures.
+- Trace the [data flow](DESIGN.md#32-end-to-end-data-flow) from training through promotion to inference. Compare the deployed version with the release commit.
+- Review the [deployment checks and rollback instructions](ms5/DEPLOYMENT.md), [scaling evidence](ms5/SCALING.md) and [GKE monitoring drill](../mlops/monitoring/README.md).
 
 ## 9. Uncovered code and limitations
 
 | Scope | Remaining uncovered code / limitations |
 |---|---|
-| Backend, final local TF run | 33 of 786 statements not executed. `features.py` 18, 29, 33; `main.py` 64, 67–68, 133–154, 184–186; `model.py` 44, 46; `observability.py` 61, 66, 100–102; `rag/cli.py` 62; `serving.py` 76, 96, 119, 135, 175–178. Exact lines are reported by coverage, and may shift after source edits. |
-| ML | 111 of 355 statements not executed; `evaluate.py` 45% (57–113, 117); `inference.py` 65% (91–108, 129, 182–205, 209); `train_baselines.py` 98% (126); `train_final_cnn.py` 62% (149–274, 278); mapping and W&B helpers 100%. Full TensorFlow training is outside lightweight execution but counted in the denominator. |
-| Frontend | Uncovered line references in local report: `App.jsx` 45–54; `api.js` 20–23; `AssistantPanel.jsx` 33, 39–41, 82; `BackendNotice.jsx` 15; `DiagnosisPanel.jsx` 27; `Results.jsx` 17, 81; `UploadZone.jsx` 24, 42; `WaveformScope.jsx` 11–12, 27. Some are branch/function gaps despite full statement coverage. |
+| Backend, CI [run #165](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49073730750) (Dec 13) | **95.51% coverage, above the required 70%.** 38 of 847 statements not executed by the unit tests. `main.py` (84%): `rag_explain` (building the context, the answer and the error response), the file-size error in `predict`, and one branch in `_aggregate`. `serving.py` (90%): `from_env` and the end of `load_backend` (loading the real CNN, which needs TensorFlow; the API image build in CI checks that it loads), and error checks in `episode_to_cycles`, `__init__`, `_logits` and `load_ood_threshold`. `observability.py` (92%): the trace and stack-trace fields in `format`, and the unhandled-error path in `_request_logging`. One line each in `features.py` (`distortion`), `model.py` (`classify`) and `rag/cli.py` (the script entry point). All other backend modules are at 100%. |
+| ML (MS4 reference) | 111 of 355 statements not executed; `evaluate.py` 45% (57–113, 117); `inference.py` 65% (91–108, 129, 182–205, 209); `train_baselines.py` 98% (126); `train_final_cnn.py` 62% (149–274, 278); mapping and W&B helpers 100%. Full TensorFlow training is outside lightweight execution but counted in the denominator. |
+| Frontend (MS4 reference) | Uncovered line references in local report: `App.jsx` 45–54; `api.js` 20–23; `AssistantPanel.jsx` 33, 39–41, 82; `BackendNotice.jsx` 15; `DiagnosisPanel.jsx` 27; `Results.jsx` 17, 81; `UploadZone.jsx` 24, 42; `WaveformScope.jsx` 11–12, 27. Some are branch/function gaps despite full statement coverage. |
 | MS4 calibration comparison and build script | Outside the existing runtime coverage scopes; comparison script was actually executed and reproduced byte-for-byte output, not independently unit-tested. Build validation has eight dedicated checks but not complete script coverage. |
 | RAG | Mocked unit tests exercise software behavior; a single successful real cloud smoke test does not establish hallucination rate, retrieval quality, or real-service failure/retry performance. |
 | Model quality | Validation-only temperature fitting (T = 1.0121313057324515) preserved 48-class accuracy; held-out test NLL and ECE slightly increased compared with T=1. The eight local/cloud samples are regression cases, not a population-level guarantee. |
-| OOD / drift | No validated production MSP/energy alert; the amplitude heuristic and confidence are not proof that an input is in-distribution. |
+| OOD / drift | Synthetic shifts test screen sensitivity. The phase-B dropout flag rate was 24.24% on test cycles. Performance on unseen field faults is unknown. |
+| Operations | The synthetic fallback drill verified incident opening and closure. Email delivery, the separate rules-prediction trigger and automatic rollback remain untested. |
 | Other limits | History is session-only; image prediction endpoint returns HTTP 501. |
 
 ## 10. Evidence and links
+
+See [MS5 project evidence](PROJECT_LINKS.md#milestone-5), [training and promotion](ms5/ML_WORKFLOW.md) and [current API behavior](../backend/API.md).
+
+### MS4 historical records
 
 - [Testing verification summary](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json)
 - [Deployment verification summary](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json)
@@ -365,5 +359,3 @@ These checks provide a common study reference; completion is individual and is n
 - [Model integration PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18) · [ML helper tests PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)
 - [Runtime image source commit e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) · [Testing/evidence commit a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b)
 - [Historical Section B frontend demo](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) · [Design](DESIGN.md) · [Project Links](PROJECT_LINKS.md)
-
-The final submission gate is green CI on the integrated `milestone4` commit, verified coverage/report artifacts and a working fresh-clone local stack. The November 28 production image corresponds to `e5f2014`; later test/documentation commits do not change its application runtime. Local results in this guide were recorded before the final merge. Do not replace actual CI results with expected counts or a historical run.

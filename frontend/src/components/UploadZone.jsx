@@ -86,7 +86,7 @@ export default function UploadZone({ onFile, onImage, busy, error, notice, model
 
       <aside className="samples">
         <h3>Try a sample episode</h3>
-        <p>Real Zenodo converter recordings selected from the held-out CNN test split.</p>
+        <p>Simulated Zenodo converter recordings selected from the held-out CNN test split.</p>
         <ul>
           {SAMPLES.map((s) => (
             <li key={s.file}>

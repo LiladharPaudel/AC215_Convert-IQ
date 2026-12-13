@@ -59,13 +59,14 @@ def main():
     reference = np.maximum(base["recall"], live["recall"])
     floor = np.maximum(reference - policy["max_absolute_recall_drop"],
                        reference * (1 - policy["max_relative_recall_drop"]))
-    eps = 1e-12
+    eps = 1e-6  # metric tolerance: absorbs float32/CPU differences between runs (~1e-9); recall floors keep 1e-12 below
+    eps_recall = 1e-12
     violations = []
     if candidate["macro_f1"] + eps < min_f1:
         violations.append("macro_f1")
     if candidate["ece15"] > max_ece + eps:
         violations.append("ece15")
-    for i in np.flatnonzero(np.array(candidate["recall"]) + eps < floor):
+    for i in np.flatnonzero(np.array(candidate["recall"]) + eps_recall < floor):
         violations.append(f"recall[{i}]")
     result = dict(decision="reject" if violations else "pass", violations=violations,
                   thresholds=dict(min_macro_f1=min_f1, max_ece15=max_ece, min_recall=floor.tolist()),
