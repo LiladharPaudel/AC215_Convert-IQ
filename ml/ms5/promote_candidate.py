@@ -88,7 +88,7 @@ def main() -> int:
     # 3. metadata.json in the same shape as the MS4 one.
     meta = {
         "model_version": version,
-        "training_platform": "Vertex AI Pipelines",
+        "training_platform": "Vertex AI Pipelines" if not a.run_id.startswith("live-") else "dry run: current live model re-gated",
         "vertex_pipeline_run": a.run_id,
         "vertex_job_id": a.run_id,
         "source_git_commit": a.source_commit,
@@ -128,9 +128,13 @@ def main() -> int:
     (b / "promotion_name.txt").write_text(name)
     (b / "model_version.txt").write_text(version)
     c, live, t = report["candidate"], report["live"], report["thresholds"]
+    dry = a.run_id.startswith("live-")
+    origin = ("**Dry run**: the candidate *is the current live model* (`models/cnn/`), re-exported, re-calibrated and re-gated to exercise the promotion path end to end. "
+              "Close this PR without merging." if dry else
+              f"from Vertex pipeline run `{a.run_id}` (source commit `{a.source_commit[:12]}`), temperature fitted on the validation split only.")
     body = f"""Automated model promotion from the `ml-retrain` workflow.
 
-**Candidate** `{version}` from Vertex pipeline run `{a.run_id}` (source commit `{a.source_commit[:12]}`), temperature fitted on the validation split only.
+**Candidate** `{version}` {origin}
 
 **Quality gate: pass** (`ml/ms5/model_quality_gate/quality_gate.py`, policy `{(report.get('policy_sha256') or '')[:12]}`)
 
