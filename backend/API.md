@@ -1,10 +1,15 @@
 # ConverterIQ Backend API
 
-**Application:** `ConverterIQ API`
-**API version:** `0.4.0` (declared in `backend/app/main.py`)
-**Base URL:** the running FastAPI service (for example, `http://localhost:8000` locally). Replace this with the actual deployment URL in production.
+ConverterIQ API `0.4.0` accepts recorded three-phase current waveforms. Run the examples from the repository root. Set `BASE_URL` once for the environment you want to check.
 
-This document describes the endpoints implemented in `backend/app/main.py` and the request/response contracts in `backend/app/schemas.py`. File-upload parsing behavior is also described from the project's `backend/app/parsing.py`. **Examples are illustrative, not recorded outputs from a deployed service.**
+| Environment | Shell setting | Where to start |
+| --- | --- | --- |
+| Local Compose | `export BASE_URL=http://localhost:8000` | [Interactive docs](http://localhost:8000/docs) and [OpenAPI schema](http://localhost:8000/openapi.json) |
+| GKE demo | `export BASE_URL=http://35.255.157.87` | [App](http://35.255.157.87) and [API health](http://35.255.157.87/api/health) |
+
+On GKE, [nginx](../frontend/nginx.conf) forwards only `/api/` to FastAPI. Requests for `/docs` and `/openapi.json` go to the frontend. Use the bundled samples on the HTTP demo. Keep private recordings local.
+
+The examples illustrate the [routes](app/main.py), [response schemas](app/schemas.py) and [upload parser](app/parsing.py). For recorded results see the [MS5 evidence](../docs/PROJECT_LINKS.md#milestone-5).
 
 ## Quick reference
 
@@ -17,11 +22,9 @@ This document describes the endpoints implemented in `backend/app/main.py` and t
 | `POST` | `/api/rag/explain` | Generate an explanation grounded in retrieved passages | Implemented; requires available RAG services |
 | `POST` | `/api/predict/image` | Predict from an oscilloscope photograph | **Not implemented: returns `501`** |
 
-FastAPI also normally exposes interactive OpenAPI documentation at `/docs` and the schema at `/openapi.json` when running with default settings.
-
 ## Model backend and taxonomy
 
-At application startup, `load_backend()` selects the prediction backend. The source comment documents `MODEL_BACKEND=cnn|rules`, with **rules** used if unset or if the CNN cannot load. Check `/api/health` or `/api/model` rather than assuming the CNN is active.
+Compose and GKE request the CNN. The API uses rules when `MODEL_BACKEND` is unset or set to `rules`, or when the CNN fails to load. Inspect `model_backend` on `/api/health` before interpreting a prediction. A successful HTTP response alone does not verify CNN availability.
 
 - `model_backend` / `backend`: `"cnn"` or `"rules"`.
 - `taxonomy`: identifies the backend's label set. The CNN schema comments identify `converteriq_product_8_including_healthy`; the rules default is `rules-v0`.
@@ -77,7 +80,6 @@ Response: `200 OK` (`ModelCard`):
 Upload a recorded episode using **`multipart/form-data`** with a file part named **`file`**. This is **not** a JSON request body.
 
 ```bash
-export BASE_URL="http://localhost:8000"
 curl -sS -X POST "$BASE_URL/api/predict" \
   -F "file=@frontend/public/samples/episode_ac_grid_short_circuit.json"
 ```
@@ -89,7 +91,7 @@ The parser accepts:
 - `.json`: a list of records, each containing `mea_value` with **60 numeric values**, or a list of 60-value arrays. A top-level object with a `records` or `data` list is also supported.
 - `.csv`, `.tsv`, or `.txt`: 60 numeric values per row; rows that cannot be converted to floats (such as headers) are skipped.
 
-For the Zenodo record format, each cycle resembles:
+The following one-cycle example shows the Zenodo record structure. **Uploading it as written returns HTTP 422** because all three phases are zero. Use the sample in the command above for a successful prediction.
 
 ```json
 [
@@ -104,7 +106,7 @@ For the Zenodo record format, each cycle resembles:
 ]
 ```
 
-**The 60 zero values above are an illustrative shape example, not a real converter recording.** For real inference, use a recorded sample file such as the Zenodo episodes. The original record may include additional fields such as `_id` and `store_timestamp`; the parser uses `mea_value` for inference and does not use the ground-truth `id_error` to generate predictions.
+The parser uses `mea_value` for inference and ignores the ground-truth `id_error`. A zero cycle is valid when the analyzed recording also contains a nonzero value.
 
 Sampling order is **phase-major**: indices `0–19` are phase A, `20–39` phase B, and `40–59` phase C. The API processes records in the order supplied; it **does not sort by timestamp**. Submit them in chronological order if the timeline matters.
 
@@ -113,7 +115,7 @@ Constraints enforced by the current implementation:
 - Upload limit: **60 MiB** (`60 × 1024 × 1024` bytes); larger uploads return `413`.
 - At least one cycle is required.
 - Every cycle must contain **exactly 60 values** and all values must be finite numbers.
-- The parser processes at most the first **5,000 cycles** (`MAX_CYCLES`), truncating longer episodes after validation.
+- The parser checks record widths, then retains at most the first **5,000 cycles** (`MAX_CYCLES`). It checks the retained values for finiteness and rejects an entirely zero segment.
 
 ### Response: `PredictResponse`
 
@@ -199,7 +201,7 @@ Constraints enforced by the current implementation:
 | `taxonomy` | string | Label taxonomy identifier |
 | `ood` | object or null | CNN energy-score check (below); `null` for the rules backend or when no matching threshold is loaded |
 | `ood.flagged_fraction` | number | Share of cycles whose energy score is above `ood.threshold` |
-| `ood.flagged` | boolean | `true` when `flagged_fraction` is above `ood.episode_min_fraction` (0.5) |
+| `ood.flagged` | boolean | `true` when the unrounded fraction exceeds `ood.episode_min_fraction` (0.5). Exactly half does not trigger the flag. |
 
 #### Out-of-distribution (OOD) check
 
@@ -207,15 +209,17 @@ Added after the MS4 TF feedback. For the CNN, each cycle gets an energy score, `
 
 | Check | Result |
 | --- | --- |
-| Normal cycles above the threshold (validation / test) | 5.0% / 4.99% |
-| Synthetic phase-A dropout cycles above the threshold | 63%; AUROC test vs dropout 0.75 |
+| Unmodified cycles above the threshold (validation / test) | 5.0% / 4.99% |
+| Synthetic phase-A dropout cycles above the threshold | 36,391 / 57,639 (63.14%) |
 | Synthetic phase-B dropout cycles above the same threshold | 13,969 / 57,639 (24.24%) |
 | Synthetic phase-C dropout cycles above the same threshold | 44,017 / 57,639 (76.37%) |
 | Real sample episodes in `backend/sample_data/real_candidates` | none flagged |
 
 Each synthetic dropout zeros one channel across all 20 time steps of the same test cycles. Sensitivity was lowest for phase B. These are cycle-level detection rates.
 
-The threshold is used only when its `model_md5` matches the loaded model and its fitted temperature equals the serving temperature; otherwise the check is off (`ood: null`) and a WARNING `ood_load` event is logged. Predictions are never changed by it. **This is a screening hint, not a safety alarm:** phase-A dropout is a synthetic stress test, not real unknown faults, and the false-alarm rate on normal cycles is about 5%. The `predict` log event records `amplitude_ok`, `ood_flagged` and `ood_fraction`.
+The CNN checks the threshold file against its model MD5 and serving temperature. If the file is missing or incompatible, the API logs an `ood_load` warning and returns `ood: null`. The amplitude check still runs. Treat a missing OOD result as unavailable.
+
+A flag prompts review. It leaves the diagnosis and backend unchanged. The `predict` log records `amplitude_ok`, `ood_flagged` and `ood_fraction`. The unmodified test set includes both healthy and faulty cycles, so the 4.99% figure covers more than healthy operation.
 
 **Reproducing the MS5 comparison.** From the project root run
 `python ml/ms5/check_phase_dropout.py --data-dir /path/to/validation-and-test-files`
@@ -250,7 +254,7 @@ real operating regimes. Those require separately sourced and labeled evaluations
 
 **Checking a GKE rollout.** In Logs Explorer, scope to the new API pod and
 container using the resource labels. Filter on
-`resource.type="k8s_container" AND jsonPayload.event="ood_load"`.
+`resource.type="k8s_container" AND resource.labels.namespace_name="convert-iq" AND resource.labels.container_name="api" AND jsonPayload.service="converter-iq-api-gke" AND jsonPayload.event="ood_load"`.
 Verify `enabled=true`, the expected calibration temperature and threshold.
 Run the sample request in section 3 against the deployed URL. Check that
 `ood` is populated and that the corresponding `predict` event reports the
@@ -266,7 +270,7 @@ The backend identifies cycles marked `healthy=false`. If faulty cycles account f
 | HTTP status | Condition |
 | --- | --- |
 | `413 Payload Too Large` | Uploaded file exceeds 60 MiB |
-| `422 Unprocessable Entity` | Unsupported extension, malformed/empty JSON, invalid cycle width, non-finite values or other parser error; missing multipart `file` also produces FastAPI validation error |
+| `422 Unprocessable Entity` | Unsupported extension, malformed/empty JSON, invalid cycle width, non-finite values, an entirely zero analyzed segment or another parser error; missing multipart `file` also produces FastAPI validation error |
 | `5xx` | Unexpected model/server failure (exact status depends on the failure) |
 
 FastAPI errors generally use a JSON object with a `detail` field. For example:
@@ -405,8 +409,8 @@ Response:
 - Read `taxonomy` and `classes` from `/api/model` to determine the active label set.
 - `fault_id` is optional and should not be assumed present for rules-based inference.
 - The API configures CORS with wildcard origins, methods, and headers. This is what the supplied source does; deployment security requirements may call for tighter settings.
-- Structured prediction/explanation events are emitted through `log_event`; the exact logging destination is configured outside these two API source files.
-- The provided files **do not establish** the live Cloud Run URL, authentication requirements imposed by infrastructure, or whether the cloud deployment currently has a working CNN/RAG backend. Verify those in the deployed environment before publishing operational claims.
+- Compare `/api/health` with the [serving metadata](../models/cnn/metadata.json). Check `/api/rag/status` separately. The assistant can be unavailable while predictions still work.
+- The HTTP 501 example above reproduces a historical milestone reference in the error message. Photo diagnosis remains unavailable in MS5.
 
 ## Implementation references
 

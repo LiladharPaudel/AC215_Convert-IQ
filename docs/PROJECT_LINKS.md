@@ -1,6 +1,41 @@
-# ConverterIQ — Milestone 4 Evidence and Live Links
+# ConverterIQ evidence and project links
 
-Status updated December 1, 2026. The model integration branch has been deployed; integrate PRs #18, #19 and #17 (including notebook cleanup), then check final CI. Some links require the team's GitHub, W&B or Google Cloud access. Never commit credentials.
+## Milestone 5
+
+Start with the [application](http://35.255.157.87), [health endpoint](http://35.255.157.87/api/health) and [API reference](../backend/API.md). The public web server forwards `/api/` to FastAPI. Use the [local interactive docs](http://localhost:8000/docs) after starting Docker Compose. GitHub run details and cloud consoles may require team access.
+
+### Serving, deployment and testing
+
+| Question | Evidence | What was verified |
+| --- | --- | --- |
+| How does a release reach GKE? | [Deployment guide in PR #57](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/57/files) · [CI #131](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48934189027) | The merge into `main` deployed the app and 12 live API checks passed. Automatic rollback is implemented and remains untested. |
+| Can the API scale? | [Commands and results](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/849d7139ebd459cfe5a2c8dfbc0cea709adaa151/docs/ms5/SCALING.md) · [Pod readiness](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/849d7139ebd459cfe5a2c8dfbc0cea709adaa151/docs/ms5/scaling_demo.png) | The team scaled from 1 to 3 replicas and back to 1. The screenshot shows the two additional pods becoming ready. The report records 30 requests split 16, 8 and 6 across the pods and the post-scale-down health check. |
+| How much backend code ran? | [CI #165](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49073730750) · [Coverage gaps](TESTING.md#9-uncovered-code-and-limitations) | The Dec 13 backend report lists 38 missed statements out of 847, or 95.51% covered. This is a run-specific measurement. The MS5 minimum is 70%. |
+| How can I reproduce the tests? | [Testing guide](TESTING.md) · [CI workflow](../.github/workflows/ci.yml) · [Node.js 24 migration](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/40) | Check the individual job results for the revision under review. Some jobs can be skipped based on changed paths. |
+
+### Training and model selection
+
+The [ML workflow](ms5/ML_WORKFLOW.md) evaluates the candidate and the live reference using the same [logit exporter](../ml/ms5/export_logits.py) on the same pinned validation set. See the [policy](../ml/ms5/model_quality_gate/README.md), [48-class recall baseline](../ml/ms5/model_quality_gate/validation_recall.csv) and [run reports](../ml/results/ms5/gate-runs/README.md). The live reference matches the frozen baseline to four decimals on macro-F1 (0.6567) and expected calibration error (0.0522).
+
+| Run | Outcome | What it establishes |
+| --- | --- | --- |
+| [3 epochs](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48942082454) | Rejected | Training succeeded. Macro-F1 was 0.4214 and the gate reported 37 violations. |
+| [70 epochs](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48943793914) | Rejected | Macro-F1 rose to 0.6591. ECE rose to 0.0550 and recall fell below the required floor for codes 8, 17, 19 and 32–36. Production kept the existing model. |
+| [Live model as candidate](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49054744418) | Passed | The workflow skipped training, passed the gate, refitted the OOD threshold and opened [PR #55](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/55). CI passed after reopening. The team closed the PR without merging or deploying it. |
+
+The gate allows an absolute numerical tolerance of `1e-6` for macro-F1 and ECE and `1e-12` for the recall floors. This accommodates small differences between builds when evaluating the same model. The 70-epoch candidate still fails. For held-out test results, use the [model comparison](../ml/modeling/README.md) separately from these validation runs.
+
+### Input screening and service monitoring
+
+| Evidence | Interpretation |
+| --- | --- |
+| [OOD benchmark](../ml/ms5/ood_stress_results.csv) · [API behavior](../backend/API.md) | The benchmark compares Energy and one minus the maximum softmax probability across 70 synthetic shifts and one unmodified control. Each row reports cycle-level results. The benchmark scores synthetic all-zero cycles directly. The API rejects all-zero recordings before inference. |
+| [Sample predictions](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/predictions.png) · [GKE dashboard](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/dashboard.png) | Three sample requests returned HTTP 200 using the CNN. The dashboard recorded predictions, request volume, latency and container uptime. |
+| [Incident opened](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/alert-open.png) · [Incident closed](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/alert-closed.png) · [Monitoring guide](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/mlops/monitoring/README.md) | A synthetic log triggered a critical alert at 13:34:37 EST on Dec 12. It closed at 14:09:42 EST. The CNN remained active. Email channels were attached after the drill. Delivery was not tested. |
+
+## Earlier milestones
+
+The following records document the MS4 submission. Cloud Run links refer to the backup API. See the GKE links above for the MS5 application.
 
 ## MS4 — direct navigation
 
@@ -15,12 +50,12 @@ Status updated December 1, 2026. The model integration branch has been deployed;
 | ML helper tests | [PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19), [CI run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/46609237113) | 50 ML tests, 68.73% coverage; `train_final_cnn.py` 62% (fake TensorFlow) |
 | Runtime image source | [e5f2014](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/e5f2014) | Clean worktree image build |
 | Testing/evidence | [a2a226b](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/a2a226b) | Eight new artifact tests, real CNN test, deployment/test evidence |
-| GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Final integrated run link to be added after merge; download coverage and Playwright reports |
+| GitHub Actions | [Actions](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions) | Workflow history, coverage and Playwright reports |
 | Final integrated CI | [milestone4 run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47198416902) | All eight jobs green after PRs #15–#19 merged |
 | Historical CI | [Section A run](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/45308486026) | Not final integrated CI |
 | Section B demo | [Vidyard](https://share.vidyard.com/watch/NdM1KPiasrsJAqf5Jrhhg3) | Historical frontend-to-API demo, before Vertex promotion |
 | Design / testing | [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) | Architecture, diagrams, manual commands and coverage scope |
-| Deployment guide | [README_DEPLOY.md](../mlops/README_DEPLOY.md) | Current build, deployment, verification and rollback |
+| Deployment guide | [README_DEPLOY.md](../mlops/README_DEPLOY.md) | MS4 Cloud Run build, verification and rollback |
 
 ## MS4 post-meeting technical reference (December 6, 2026)
 
@@ -97,26 +132,18 @@ The relative paths below resolve when the review branches are integrated. Until 
 These artifacts supplement the historical Vertex training and
 evaluation records. The comparison was completed after deployment.
 
-## Live application / monitoring
+## MS4 Cloud Run backup and monitoring
 
 | Resource | Link or identifier |
 |---|---|
 | Local UI | http://localhost:5173 (start Compose first) |
 | Local API | http://localhost:8000/docs |
-| Production API | https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
-| Production health | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health |
-| Production RAG | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status |
+| Backup API | https://converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
+| Backup health | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/health |
+| Backup RAG | https://converter-iq-api-2ceexqz75q-uc.a.run.app/api/rag/status |
 | Tagged revision | https://ms4-e5f2014---converter-iq-api-2ceexqz75q-uc.a.run.app/docs |
 | Cloud Run console | [Cloud Run](https://console.cloud.google.com/run?project=omega-scope-507518-s3), service `converter-iq-api`, region `us-central1`, revision `converter-iq-api-00003-fah` |
 | Vertex AI console | [Vertex AI](https://console.cloud.google.com/vertex-ai?project=omega-scope-507518-s3), Training → Custom jobs → `872159363618308096` |
 | Artifact Registry console | [Artifact Registry](https://console.cloud.google.com/artifacts?project=omega-scope-507518-s3), `convert-iq/backend`, tag `cnn-ms4-40ba3cb5-e5f2014-20261128-190612` |
 | Cloud Logging | [Logs Explorer](https://console.cloud.google.com/logs/query?project=omega-scope-507518-s3), revision `converter-iq-api-00003-fah`, request ID `ms4-e5f2014-rag-smoke`, event `gemini_call` |
-| Cloud Monitoring | [Monitoring](https://console.cloud.google.com/monitoring?project=omega-scope-507518-s3); historical [dashboard screenshot](ms3/monitoring-dashboard.png); exact authenticated dashboard link to be confirmed by team |
-
-## Final review checklist
-
-- [ ] Review and merge #18, #19, #17 (including notebook cleanup); confirm green `milestone4` CI after each merge and record the final run URL.
-- [ ] Confirm independent builds, backend/ML/frontend tests and Playwright E2E; retain coverage artifacts.
-- [ ] Verify relative links and Mermaid rendering in the integrated branch.
-- [ ] Verify a fresh clone's CNN health/version; check production health and RAG status.
-- [ ] Confirm authenticated console and W&B links under team access. Do not publish tokens or keys.
+| Cloud Monitoring | [Monitoring](https://console.cloud.google.com/monitoring?project=omega-scope-507518-s3); historical [dashboard screenshot](ms3/monitoring-dashboard.png) |

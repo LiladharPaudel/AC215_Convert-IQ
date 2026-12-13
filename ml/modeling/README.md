@@ -1,6 +1,30 @@
 # ConverterIQ — Modeling Deliverables
 
-This folder contains the historical MS2 modeling deliverables and the verified MS4 model comparison.
+## MS5 model selection and release checks
+
+The serving model is the Vertex-trained `fine-leaf-3` CNN. The [serving metadata](../../models/cnn/metadata.json) identifies its package. The table below compares three models on the held-out test split. The release workflow uses a separate set of 58,227 validation cycles to compare a candidate against the deployed reference and frozen baseline.
+
+### Why retain this CNN?
+
+Random Forest had the highest overall test accuracy (88.41%). The CNN had the best balanced accuracy (73.52%) and macro-F1 (65.57%). These metrics give each of the 48 classes equal weight. The application combines the calibrated probabilities into eight [display categories](fault_mapping.json). The gate examines each original class so a decline within a group remains visible.
+
+| Validation run | Macro-F1 | ECE (15 bins) | Decision |
+| --- | ---: | ---: | --- |
+| [3 epochs](../results/ms5/gate-runs/plumbing-3ep-20261212063422/gate-report.json) | 0.4214 | 0.0308 | Reject. Macro-F1 and 36 class recall checks failed. |
+| [70 epochs](../results/ms5/gate-runs/full-70ep-20261212065346/gate-report.json) | 0.6591 | 0.0550 | Reject. ECE and eight class recall checks failed. |
+| [Live model as candidate](../results/ms5/gate-runs/dryrun-live-20261213/gate-report.json) | 0.6567 | 0.0522 | Pass. The team closed the dry-run PR after CI without releasing it. |
+
+The [release policy](../ms5/model_quality_gate/README.md) and [per-class floors](../ms5/model_quality_gate/validation_recall.csv) explain the thresholds. The candidate temperature is fitted on validation data. Use the held-out results below when reporting generalization.
+
+### How the API screens unfamiliar recordings
+
+The CNN produces one set of logits per cycle. The [serving code](../../backend/app/serving.py) uses these logits for classification and energy scoring. The current [threshold](../../models/cnn/ood_threshold.json) is `-10.154226`. More than half the cycles must exceed it for an episode warning. A model or temperature mismatch disables this screen.
+
+The [70-shift benchmark](../ms5/ood_stress_results.csv) compares Energy with maximum softmax probability (MSP). Under simulated phase-B dropout, Energy flagged 24.24% of test cycles and MSP flagged 2.69%. Both missed complete signal loss on all three phases. The [API validator](../../backend/app/parsing.py) rejects entirely zero recordings before inference. See [the API guide](../../backend/API.md#out-of-distribution-ood-check) for reproduction steps and limitations.
+
+### Experiment tracking
+
+[W&B tracking](wandb_tracking.py) is optional. Set `WANDB_ENABLED=0` to disable it or `WANDB_MODE=offline` to log locally. The MS4 links below document the source training run and later evaluation. The [MS5 workflow](../../docs/ms5/ML_WORKFLOW.md) records gate reports in GitHub Actions. The [promotion script](../ms5/promote_candidate.py) writes `wandb_run: null` for a new bundle. Use its training run ID and gate report for traceability.
 
 ## MS4 — Verified model comparison (December 1, 2026)
 
@@ -85,9 +109,7 @@ exported logits, without additional training or inference.
 
 The final three-model comparison was completed after deployment and was not an automated pre-deployment quality gate. The original logits export manifest recorded the model path but not its checksum at export time. Subsequent verification established that the current model file matches the W&B training artifact and recorded deployment model identity.
 
-OOD detection was studied in MS3 but was not deployed as a validated
-production detector. See
-[MS3_MODEL_RELIABILITY.md](../../docs/MS3_MODEL_RELIABILITY.md).
+The [MS3 reliability study](../../docs/MS3_MODEL_RELIABILITY.md) evaluated OOD scores offline. The MS5 API now uses the energy screen described above.
 
 ---
 
@@ -99,11 +121,7 @@ performance table for the current deployed model.
 
 ## Scope for MS2
 
-The current MS2 model is an **in-distribution 48-class classifier** for the `id_mea=2` three-phase instantaneous current measurement group.
-
-Out-of-distribution (OOD) detection is **not part of the current trained CNN**. It is planned as a post-MS2 extension. The current MS2 goal is to provide a reproducible modeling workflow, classical baseline comparison, final CNN selection, and a reusable inference interface for the LLM/RAG layer.
-
-The current uncertainty flags in `inference.py` are confidence heuristics only. They should **not** be described as a validated OOD detector.
+MS2 focused on an in-distribution, 48-class classifier for three-phase instantaneous current (`id_mea=2`). Its confidence heuristics predate the separate energy check in the serving layer.
 
 ## Modeling Work Completed
 
@@ -384,7 +402,7 @@ A0...A19, B0...B19, C0...C19
 
 ## OOD Plan After MS2
 
-OOD handling is intentionally deferred until after MS2.
+The original plan below predates the [MS5 results](../ms5/ood_stress_results.csv).
 
 Planned extensions include:
 
