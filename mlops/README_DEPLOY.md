@@ -1,6 +1,10 @@
-# Deploying ConverterIQ — Milestone 4
+# ConverterIQ deployment and Cloud Run backup
 
-## 1. Current deployment and model provenance
+The [MS5 application](http://35.255.157.87) runs on GKE. Use the [GKE deployment guide](../docs/ms5/DEPLOYMENT.md) for releases, verification and rollback, and the [scaling demo](../docs/ms5/SCALING.md) for the replica test. Check the [GKE health endpoint](http://35.255.157.87/api/health) against the expected CNN backend and model version.
+
+Cloud Run remains available as a **backend backup through grading**. The MS4 procedure below records the November 28 release. Its commands target Cloud Run and can change traffic. Do not use them to update GKE. The GKE deployment workflow reads the serving version and DVC pointer from [model metadata](../models/cnn/metadata.json).
+
+## 1. MS4 Cloud Run deployment and model provenance
 
 As verified on November 28, 2026, the existing Cloud Run service was upgraded to the Vertex-trained CNN and the new revision received 100% of production traffic.
 
@@ -177,7 +181,7 @@ curl -fsS "$CANDIDATE_URL/api/rag/status"
   uv run --locked pytest tests/integration/test_live_api.py -v)
 ```
 
-Check that the candidate revision's resolved image digest corresponds to the uploaded index's AMD64 manifest. Confirm all 12 live tests pass, compare the eight real sample predictions against the locally validated image, and verify that `/api/rag/explain` returns a nonempty answer and five source passages using a real prediction as input. A healthy index is not sufficient: actual query embedding and generation must both succeed. Check Cloud Logging for successful `gemini_call` events (`embed` and `generate`) associated with the candidate revision and request ID.
+Check that the candidate revision's resolved image digest corresponds to the uploaded index's AMD64 manifest. Confirm all 12 live tests pass, compare predictions for the eight simulated test episodes against the locally validated image, and verify that `/api/rag/explain` returns a nonempty answer and five source passages using a real prediction as input. A healthy index is not sufficient: actual query embedding and generation must both succeed. Check Cloud Logging for successful `gemini_call` events (`embed` and `generate`) associated with the candidate revision and request ID.
 
 After the team approves promotion and confirms no concurrent deployment, set `NEW_REVISION` to the exact tested revision name and run:
 

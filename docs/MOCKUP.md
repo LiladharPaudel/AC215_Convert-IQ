@@ -75,15 +75,15 @@ replaces the rule-based stand-in.
 │ ┌────────┬────────┬────────┬──────────┬─────────┐ ├──────────────────────────┤
 │ │RMS A   │RMS B   │RMS C   │Unbalance │Distort. │ │ Confidence        87%    │
 │ │1512 A  │1498 A  │11 A    │49.3 %    │2.8 %    │ │ ████████████████░░░      │
-│ └────────┴────────┴────────┴──────────┴─────────┘ │ High confidence on a     │
-├───────────────────────────────────────────────────┤ known class.             │
+│ └────────┴────────┴────────┴──────────┴─────────┘ │ Check the waveform       │
+├───────────────────────────────────────────────────┤ before acting.           │
 │ Cycle-by-cycle                                    ├──────────────────────────┤
 │ ■■■■■■■■▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │ Next most likely         │
 │ (green = nominal, red = fault, click to jump)     │ Grid unbalance      2 %  │
 ├───────────────────────────────────────────────────┤ DC offset           1 %  │
 │ Assistant                        21 passages idx. ├──────────────────────────┤
-│ ┌───────────────────────────────────────────────┐ │ ● Signature matches the  │
-│ │ Explain this verdict                          │ │   training distribution  │
+│ ┌───────────────────────────────────────────────┐ │ ● No input warning       │
+│ │ Explain this verdict                          │ │   for this example       │
 │ │ A phase disconnection means ... [primer.txt]  │ ├──────────────────────────┤
 │ │ The 41% unbalance supports ... [primer.txt]   │ │ [  Download report   ]   │
 │ │ Inspect first: 1. confirm phase C RMS ...     │ │ [ Analyse another ep. ]  │
@@ -97,8 +97,8 @@ replaces the rule-based stand-in.
 Design decisions: the verdict sits in the right rail so it is visible without
 scrolling; the waveform replay and per-cycle strip let the engineer verify the
 verdict against the raw signal rather than trust a label; the Assistant panel
-appears below the evidence, not above it, and every statement it makes carries a
-citation to a document in the knowledge base. The panel hides itself when the
+appears below the waveform so the engineer can compare its explanation with
+the signal and the cited reference passages. The panel hides itself when the
 knowledge base is not loaded, so the app degrades to a plain classifier.
 
 ## Screen 3 — History and How it works
