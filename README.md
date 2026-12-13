@@ -471,6 +471,10 @@ jsonPayload.event="model_load" AND jsonPayload.fallback=true      # CNN failed t
 
 Locally: `docker compose logs -f api | grep '"event": "predict"'`.
 
+## Deployment: Kubernetes (Milestone 5)
+
+The app runs on Google Kubernetes Engine at http://35.255.157.87. A merge into `main` that changes the app deploys it automatically after the CI checks pass. See the [deployment guide](docs/ms5/DEPLOYMENT.md) and the [scaling demo](docs/ms5/SCALING.md).
+
 ## Deployment: Cloud Run
 
 The backend is deployed as `converter-iq-api` in `us-central1`. As verified November 28, revision `converter-iq-api-00003-fah` receives 100% of production traffic. The frontend still runs locally; Cloud Run is the API deployment.
