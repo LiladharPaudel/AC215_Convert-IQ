@@ -1,14 +1,16 @@
 {
   "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
-  "training_platform": "Vertex AI",
-  "vertex_job_id": "872159363618308096",
-  "wandb_run": "fine-leaf-3",
-  "wandb_run_id": "9gt02kv9",
-  "wandb_artifact": "run-9gt02kv9-final_cnn_k5_alpha040.keras:v0",
-  "dvc_pointer": "ml/artifacts/vertex-fine-leaf-3.dvc",
-  "dvc_directory_md5": "001589ef36c6a35e397f2be36976e6d5.dir",
+  "training_platform": "dry run: current live model re-gated",
+  "vertex_pipeline_run": "live-20261213020828-836a8573",
+  "vertex_job_id": "live-20261213020828-836a8573",
+  "source_git_commit": "836a8573e045d9996b2147b44f7e634671d11af0",
+  "promoted_by": "ml-retrain workflow (quality gate passed)",
+  "promoted_on": "2026-12-13",
+  "wandb_run": null,
+  "dvc_pointer": "ml/artifacts/vertex-20261213-40ba3cb5.dvc",
+  "dvc_directory_md5": "26d8dfc0cbba5c46c0d93b49c5417701.dir",
   "dvc_remote_verified": true,
-  "temperature": 1.0121313057324515,
+  "temperature": 1.0121312921238237,
   "files": {
     "final_cnn_k5_alpha040.keras": {
       "md5": "40ba3cb5896549a5a9bb00688cb55be9",
@@ -21,10 +23,19 @@
       "size_bytes": 140
     },
     "temperature.json": {
-      "md5": "9d8f9689be8df1c62b7a5520bd462825",
-      "sha256": "2b51fa340703fee9b199389467c355891fe9fbabf42315cc251b84d8fd011da9",
-      "size_bytes": 830
+      "md5": "0b17af962f1068254a33bcdb6e91c215",
+      "sha256": "12ad64adacb7703c4b9fb73e10b863b91bb42b007be90b634c1880c47dfc686b",
+      "size_bytes": 833
     }
   },
-  "provenance": "ml/results/ms4/vertex-fine-leaf-3/model_provenance.json"
+  "gate": {
+    "policy_sha256": "357725064c6b3c367c01157b0abfcb73913f477e91aa8a138bbb7cd5f2cc6a19",
+    "min_macro_f1": 0.6566667441768005,
+    "max_ece15": 0.05222033788690627,
+    "candidate_macro_f1": 0.6566667441768005,
+    "candidate_ece15": 0.052220342425718214,
+    "live_macro_f1": 0.6566667441768005,
+    "live_ece15": 0.05222034253573498
+  },
+  "provenance": "ml/results/ms5/vertex-20261213-40ba3cb5/promotion.json"
 }
