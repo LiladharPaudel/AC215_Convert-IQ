@@ -184,6 +184,18 @@ jobs:
         run: |
           mkdir -p work/bundle && cp work/candidate/final_cnn_k5_alpha040.keras work/candidate/channel_scale.npy work/bundle/
           cp work/candidate/calibration/temperature.json work/bundle/temperature.json
+          # fit_ood_threshold.py expects a models/cnn-style bundle: provisional metadata with the model md5 and the version the promotion would assign
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          b = Path("work/bundle"); keras = b / "final_cnn_k5_alpha040.keras"
+          md5 = hashlib.md5(keras.read_bytes()).hexdigest()
+          t = json.loads((b / "temperature.json").read_text())["temperature"]
+          meta = {"model_version": f"cnn-k5-a040-T{t:.2f}-{md5[:8]}", "provisional": True,
+                  "files": {"final_cnn_k5_alpha040.keras": {"md5": md5}}}
+          (b / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
+          print("provisional metadata:", meta["model_version"])
+          PY
           python ml/ms4/fit_ood_threshold.py --data-dir ml/data/processed --model-dir work/bundle --out work/bundle/ood_threshold.json
           cp work/candidate/gate-report.json work/candidate/test_metrics.json work/bundle/ 2>/dev/null || true
           cp work/candidate/baseline_results.json work/bundle/ 2>/dev/null || true
