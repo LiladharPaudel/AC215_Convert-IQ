@@ -8,10 +8,10 @@ Start with the [application](http://35.255.157.87), [health endpoint](http://35.
 
 | Question | Evidence | What was verified |
 | --- | --- | --- |
-| How does a release reach GKE? | [Deployment guide in PR #57](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/57/files) · [CI #131](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48934189027) | The merge into `main` deployed the app and 12 live API checks passed. Automatic rollback is implemented and remains untested. |
-| Can the API scale? | [Commands and results](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/849d7139ebd459cfe5a2c8dfbc0cea709adaa151/docs/ms5/SCALING.md) · [Pod readiness](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/849d7139ebd459cfe5a2c8dfbc0cea709adaa151/docs/ms5/scaling_demo.png) | The team scaled from 1 to 3 replicas and back to 1. The screenshot shows the two additional pods becoming ready. The report records 30 requests split 16, 8 and 6 across the pods and the post-scale-down health check. |
+| How does a release reach GKE? | [Deployment guide](ms5/DEPLOYMENT.md) · [CI #131](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/48934189027) | The merge into `main` deployed the app and 12 live API checks passed. Automatic rollback is implemented and remains untested. |
+| Can the API scale? | [Commands and results](ms5/SCALING.md) · [Pod readiness](ms5/scaling_demo.png) | The team scaled from 1 to 3 replicas and back to 1. The screenshot shows the two additional pods becoming ready. The report records 30 requests split 16, 8 and 6 across the pods and the post-scale-down health check. |
 | How much backend code ran? | [CI #165](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/49073730750) · [Coverage gaps](TESTING.md#9-uncovered-code-and-limitations) | The Dec 13 backend report lists 38 missed statements out of 847, or 95.51% covered. This is a run-specific measurement. The MS5 minimum is 70%. |
-| How can I reproduce the tests? | [Testing guide](TESTING.md) · [CI workflow](../.github/workflows/ci.yml) · [Node.js 24 migration](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/40) | Check the individual job results for the revision under review. Some jobs can be skipped based on changed paths. |
+| How can I reproduce the tests? | [Testing guide](TESTING.md) · [CI workflow](../.github/workflows/ci.yml) · [Node.js 24 migration](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/40) | Check the individual job results for the revision under review. Under [#58](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/58), check backend coverage and live API tests on every PR. Other jobs can skip based on changed paths. |
 
 ### Training and model selection
 
@@ -30,8 +30,8 @@ The gate allows an absolute numerical tolerance of `1e-6` for macro-F1 and ECE a
 | Evidence | Interpretation |
 | --- | --- |
 | [OOD benchmark](../ml/ms5/ood_stress_results.csv) · [API behavior](../backend/API.md) | The benchmark compares Energy and one minus the maximum softmax probability across 70 synthetic shifts and one unmodified control. Each row reports cycle-level results. The benchmark scores synthetic all-zero cycles directly. The API rejects all-zero recordings before inference. |
-| [Sample predictions](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/predictions.png) · [GKE dashboard](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/dashboard.png) | Three sample requests returned HTTP 200 using the CNN. The dashboard recorded predictions, request volume, latency and container uptime. |
-| [Incident opened](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/alert-open.png) · [Incident closed](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/docs/ms5/monitoring/alert-closed.png) · [Monitoring guide](https://github.com/LiladharPaudel/AC215_Convert-IQ/blob/bc62e77b121090fd113699f80327c0c6017002ad/mlops/monitoring/README.md) | A synthetic log triggered a critical alert at 13:34:37 EST on Dec 12. It closed at 14:09:42 EST. The CNN remained active. Email channels were attached after the drill. Delivery was not tested. |
+| [Sample predictions](ms5/monitoring/predictions.png) · [GKE dashboard](ms5/monitoring/dashboard.png) | Three sample requests returned HTTP 200 using the CNN. The dashboard recorded predictions, request volume, latency and container uptime. |
+| [Incident opened](ms5/monitoring/alert-open.png) · [Incident closed](ms5/monitoring/alert-closed.png) · [Monitoring guide](../mlops/monitoring/README.md) | A synthetic log triggered a critical alert at 13:34:37 EST on Dec 12. It closed at 14:09:42 EST. The CNN remained active. Email channels were attached after the drill. Delivery was not tested. |
 
 ## Earlier milestones
 
@@ -64,13 +64,13 @@ The following records document the MS4 submission. Cloud Run links refer to the 
 | Canvas submission | [`1ccebb3`](https://github.com/LiladharPaudel/AC215_Convert-IQ/commit/1ccebb3bb8ce0d19d994797c43a6be839a62bf10) | Original submitted revision, unchanged by this follow-up |
 | Submitted commit CI | [Push run 47217281649](https://github.com/LiladharPaudel/AC215_Convert-IQ/actions/runs/47217281649) | Verified successful push run for the submitted SHA; open Summary, jobs and available artifacts |
 | End-to-end data flow | [DESIGN.md §3.2](DESIGN.md#32-end-to-end-data-flow) | Raw ingestion, preprocessing, DVC, training, model promotion, API and UI |
-| Coverage navigation | [TESTING.md §8.1](TESTING.md#81-find-coverage-in-github-actions-submitted-ms4-revision) | Frontend summary; backend and ML logs; downloadable reports and gates |
+| Coverage navigation | [TESTING.md §8.1](TESTING.md#81-find-coverage-in-github-actions) | Frontend summary; backend and ML logs; downloadable reports and gates |
 | Linting guide | [TESTING.md §8.2](TESTING.md#82-linting-configuration-and-ci-execution) | Commands, configuration and CI behavior |
 | Backend lint | [Ruff configuration](../backend/pyproject.toml) · [Backend workflow](../.github/workflows/ci-backend.yml) | Selected Python lint rules and pytest coverage command |
 | Frontend lint and coverage | [ESLint configuration](../frontend/eslint.config.js) · [npm scripts](../frontend/package.json) · [Vite configuration](../frontend/vite.config.js) · [Frontend workflow](../.github/workflows/ci-frontend.yml) | React/JS lint rules, zero warnings, V8 coverage thresholds and job summary |
-| ML coverage | [ML configuration](../ml/pyproject.toml) · [ML workflow](../.github/workflows/ci-ml.yml) | Modeling coverage scope and 50% floor; ML Ruff absent in submitted revision; separate follow-up branch available |
-| CI entry point | [ci.yml](../.github/workflows/ci.yml) | Reusable workflows, push/pull-request triggers; path filters absent in submitted revision; separate follow-up branch available |
-| Team technical review | [TESTING.md §8.3](TESTING.md#83-shared-technical-review-checklist-post-meeting) | Individual walkthrough of coverage, linting and data flow |
+| ML coverage | [ML configuration](../ml/pyproject.toml) · [ML workflow](../.github/workflows/ci-ml.yml) | Modeling coverage scope and 50% floor; MS5 adds ML linting with Ruff |
+| CI entry point | [ci.yml](../.github/workflows/ci.yml) | Reusable workflows, push/pull-request triggers; MS5 uses path filters for selected jobs |
+| Team technical review | [TESTING.md §8.3](TESTING.md#83-review-the-release) | Individual walkthrough of coverage, linting and data flow |
 
 Earlier CI links and historical experimental evidence below remain as recorded. The submitted commit's CI run above is distinct from earlier integrated runs and subsequent documentation-only runs.
 

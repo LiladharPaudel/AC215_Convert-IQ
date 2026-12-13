@@ -1,6 +1,10 @@
-# Deploying ConverterIQ — Milestone 4
+# ConverterIQ deployment and Cloud Run backup
 
-## 1. Current deployment and model provenance
+The [MS5 application](http://35.255.157.87) runs on GKE. Use the [GKE deployment guide](../docs/ms5/DEPLOYMENT.md) for releases, verification and rollback, and the [scaling demo](../docs/ms5/SCALING.md) for the replica test. Check the [GKE health endpoint](http://35.255.157.87/api/health) against the expected CNN backend and model version.
+
+Cloud Run remains available as a **backend backup through grading**. The MS4 procedure below records the November 28 release. Its commands target Cloud Run and can change traffic. Do not use them to update GKE. The GKE deployment workflow reads the serving version and DVC pointer from [model metadata](../models/cnn/metadata.json).
+
+## 1. MS4 Cloud Run deployment and model provenance
 
 As verified on November 28, 2026, the existing Cloud Run service was upgraded to the Vertex-trained CNN and the new revision received 100% of production traffic.
 
