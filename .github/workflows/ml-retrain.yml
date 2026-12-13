@@ -271,7 +271,7 @@ jobs:
           NAME=$(cat work/bundle/promotion_name.txt); VERSION=$(cat work/bundle/model_version.txt)
           BR="model/$NAME"
           git checkout -b "$BR"
-          git add -A
+          git add models/cnn ml/artifacts ml/results docker-compose.yml   # never -A: the checkout also holds work/ and the auth action's gha-creds-*.json
           git commit -m "Promote $VERSION (Vertex run $RUN_ID): passed the quality gate against the live model"
           git push -u origin "$BR"
           gh pr create --base "$INTEGRATION_BRANCH" --head "$BR" \
