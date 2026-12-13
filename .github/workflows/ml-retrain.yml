@@ -21,6 +21,11 @@ on:
         description: "Open a promotion PR if the gate passes"
         type: boolean
         default: true
+      candidate:
+        description: "train = run the Vertex pipeline; live = use models/cnn/ as the candidate (dry run of gate + promote, no training)"
+        type: choice
+        options: [train, live]
+        default: train
   push:
     branches: [milestone5, main]
     paths:
@@ -57,8 +62,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 330
     outputs:
-      run_id: ${{ steps.submit.outputs.run_id }}
-      candidate_uri: ${{ steps.submit.outputs.candidate_uri }}
+      run_id: ${{ steps.submit.outputs.run_id || steps.live.outputs.run_id }}
+      candidate_uri: ${{ steps.submit.outputs.candidate_uri || steps.live.outputs.candidate_uri }}
     steps:
       - uses: actions/checkout@v6
       - id: auth
@@ -68,7 +73,18 @@ jobs:
           service_account: ${{ vars.GCP_SA_EMAIL }}
       - uses: google-github-actions/setup-gcloud@v3
 
+      - name: "Dry run: upload the live model as the candidate (no training)"
+        id: live
+        if: github.event.inputs.candidate == 'live'
+        run: |
+          RUN_ID="live-$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::8}"
+          URI="gs://$BUCKET/candidates/$RUN_ID"
+          gcloud storage cp models/cnn/final_cnn_k5_alpha040.keras models/cnn/channel_scale.npy "$URI/"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "candidate_uri=$URI" >> "$GITHUB_OUTPUT"
+          echo "dry run: candidate = live model ($URI)"
+
       - name: Build and push the ml image for this commit
+        if: github.event.inputs.candidate != 'live'
         run: |
           gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
           docker build -t "$IMAGE:${GITHUB_SHA::12}" -t "$IMAGE:latest" -f ml/Dockerfile ml
@@ -76,6 +92,7 @@ jobs:
           docker push "$IMAGE:latest"
 
       - name: Make sure the raw data is staged for the preprocess component
+        if: github.event.inputs.candidate != 'live'
         run: |
           gcloud storage ls "gs://$BUCKET/vertex/id_mea_2.json" >/dev/null 2>&1 && exit 0
           pip install --quiet "dvc[gs]"
@@ -83,8 +100,10 @@ jobs:
           gcloud storage cp ml/data/id_mea_2.json "gs://$BUCKET/vertex/id_mea_2.json"
 
       - uses: astral-sh/setup-uv@v7
+        if: github.event.inputs.candidate != 'live'
       - name: Submit the Vertex pipeline and wait for it
         id: submit
+        if: github.event.inputs.candidate != 'live'
         env:
           EPOCHS: ${{ github.event.inputs.epochs || '70' }}
         run: |
@@ -92,6 +111,7 @@ jobs:
             python ml/pipeline/pipeline.py --submit --wait --epochs "$EPOCHS" --image "$IMAGE:${GITHUB_SHA::12}" --temperature 1.0
 
       - name: Snapshot the candidate bundle (the pipeline overwrites vertex/processed on every run)
+        if: github.event.inputs.candidate != 'live'
         run: |
           SRC="gs://$BUCKET/vertex/processed"; DST="${{ steps.submit.outputs.candidate_uri }}"
           for f in final_cnn_k5_alpha040.keras channel_scale.npy test_metrics.json baseline_results.json; do
@@ -183,7 +203,7 @@ jobs:
         if: always()
         run: |
           echo "## Model quality gate: ${{ steps.gate.outputs.decision }}" >> $GITHUB_STEP_SUMMARY
-          echo "Vertex run: ${{ needs.train.outputs.run_id }}" >> $GITHUB_STEP_SUMMARY
+          echo "Candidate: ${{ needs.train.outputs.run_id }}${{ github.event.inputs.candidate == 'live' && ' (dry run: live model as candidate)' || '' }}" >> $GITHUB_STEP_SUMMARY
           [ -f work/candidate/gate-report.json ] && python - <<'EOF' >> $GITHUB_STEP_SUMMARY
           import json; r=json.load(open('work/candidate/gate-report.json'))
           c,l,t=r['candidate'],r['live'],r['thresholds']
@@ -243,5 +263,5 @@ jobs:
           git commit -m "Promote $VERSION (Vertex run $RUN_ID): passed the quality gate against the live model"
           git push -u origin "$BR"
           gh pr create --base "$INTEGRATION_BRANCH" --head "$BR" \
-            --title "Model promotion: $VERSION (gate passed)" \
+            --title "$([[ $RUN_ID == live-* ]] && echo 'DRY RUN (close without merging): ' || echo '')Model promotion: $VERSION (gate passed)" \
             --body-file work/bundle/pr_body.md
