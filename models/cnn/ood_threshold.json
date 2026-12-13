@@ -1,7 +1,7 @@
 {
   "method": "energy",
   "score": "-T * logsumexp(logits / T); larger = more unusual",
-  "temperature": 1.0121313057324515,
+  "temperature": 1.0121312805469425,
   "percentile": 95.0,
   "threshold": -10.154226,
   "episode_min_fraction": 0.5,
