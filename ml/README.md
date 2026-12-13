@@ -25,7 +25,7 @@ The original exploratory notebooks were removed in MS4 after conversion to repro
 
 | | |
 |---|---|
-| Source | Zenodo three-phase converter current dataset, file `id_mea_2.json` (not committed; place at `ml/data/`) |
+| Source | Simulated three-phase currents from the [Power Converter Fault Diagnosis Dataset](../README.md#dataset-and-sample-recordings) on Zenodo (CC BY 4.0). Place `id_mea_2.json` in `ml/data/`. |
 | Records | 386,705 snapshots; each is 60 values = 20 samples x 3 phases, phase-major (`A0..A19 B0..B19 C0..C19`) at 1 kHz |
 | Labels | `id_error` 0 = healthy (71.5% of rows) plus 47 fault codes |
 | Structure | Strict healthy -> fault -> healthy pattern; 16,813 fault episodes, 0 fault->fault transitions |

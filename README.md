@@ -8,7 +8,7 @@ Convert-IQ · AC215 / CSCI E-115 · Fall 2026 · Milestone 5 · Ching Chiu, Wenw
 
 [Open ConverterIQ](http://35.255.157.87) · [API reference](backend/API.md) · [System design](docs/DESIGN.md) · [Folder overview](docs/DESIGN.md#7-code-organization-and-ownership) · [Tests](docs/TESTING.md) · [Evidence](docs/PROJECT_LINKS.md)
 
-ConverterIQ helps an engineer investigate a recorded three-phase current waveform. Upload a JSON or CSV recording to see the likely fault category, replay the signal cycle by cycle and inspect confidence and alternative predictions. The optional assistant uses the diagnosis to retrieve supporting passages and explain the result.
+ConverterIQ helps an engineer investigate a recorded three-phase current waveform. Upload a JSON or CSV recording to see the likely fault category, replay the signal cycle by cycle and inspect confidence and alternative predictions. The optional assistant retrieves passages from our [reference documents](docs/DESIGN.md#5-rag-data-flow-and-sequence) to explain the result.
 
 ## Try a sample
 
@@ -16,7 +16,12 @@ ConverterIQ helps an engineer investigate a recorded three-phase current wavefor
 2. Select **Harmonic Distortion**. Compare the waveform with the healthy recording and inspect the predicted category and confidence.
 3. If the assistant is available, ask “What might cause this distortion, and which sources support that explanation?” Check the cited passages against the waveform.
 
-The public demo uses HTTP. Use the bundled samples for the demo and keep sensitive recordings on a trusted local system. The eight [sample recordings](backend/sample_data/real_candidates/) come from the held-out test split. They illustrate the interface. The [full model evaluation](ml/modeling/README.md) covers 57,639 test cycles.
+The public demo uses HTTP. Use the bundled samples for the demo and keep sensitive recordings on a trusted local system.
+## Dataset and sample recordings
+
+José Manuel García Campos, Abraham Marquez Alcaide, Alejandro Letrado Castellanos, Ramon Portillo and Jose I. Leon published the [Power Converter Fault Diagnosis Dataset](https://zenodo.org/records/20484338) on Zenodo (2026, v1) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The authors simulated a 2 MW converter on a real-time hardware-in-the-loop simulator. We used the three-phase current measurements (`id_mea = 2`) and split the data by experiment. The eight [demo recordings](backend/sample_data/real_candidates/) come from the held-out test split and were excluded from training. The [model evaluation](ml/modeling/README.md) covers 57,639 simulated test cycles. Performance on field recordings remains unverified.
 
 ## Run it locally
 
@@ -77,7 +82,7 @@ The out-of-distribution (OOD) check flags an episode when more than half its cyc
 
 ## Known issues and limitations
 
-- **Confidence.** The team evaluated temperature scaling on the 48 original codes. Calibration of the eight displayed categories remains unverified.
+- **Confidence.** Check the waveform and any input warnings before acting, even when confidence is high. The team evaluated calibration on the 48 original codes. Calibration of the eight displayed categories remains unverified.
 - **Missed warnings.** In [synthetic tests](ml/ms5/ood_stress_results.csv), the OOD check flagged 24.24% of phase-B dropout cycles, compared with 63.14% for A and 76.37% for C. A recording can pass this check and still contain a fault.
 - **Uploads and history.** Use JSON or CSV. The image endpoint returns HTTP 501. Reloading the page clears the diagnosis history.
 - **Availability.** The demo normally runs one replica per service. A restart can briefly interrupt access.
@@ -280,7 +285,7 @@ performed during logging.
 - Monitoring: `docs/ms3/monitoring-dashboard.png`, dashboard definition `docs/ms3/monitoring-dashboard.json`, structured `predict` events from Cloud Logging `docs/ms3/cloud-logging-predict-events.json`
 - Experiment tracking: [W&B training run](docs/ms3/wandb-run.png) and [W&B evaluation run](docs/ms3/wandb-evaluation.png) — both completed and verified; [W&B reproduction run `fine-leaf-3`](docs/ms3/wandb-run-fine-leaf-3.png) (Vertex job `872159363618308096`).
 - Web UI on the live CNN (8 categories, per-cycle timeline): [healthy](docs/ms3/frontend-cnn-healthy.jpg) (20/20 cycles healthy), [grid phase disconnection](docs/ms3/frontend-cnn-grid-phase-disconnection.jpg) (18 healthy cycles, fault first seen at cycle 19), [AC grid short circuit](docs/ms3/frontend-cnn-ac-grid-short-circuit.jpg)
-- Real sample episodes and their selection: `backend/sample_data/real_candidates/validation_report.json`
+- Selection of simulated test episodes: `backend/sample_data/real_candidates/validation_report.json`
 - Model reliability (calibration, OOD study): `ml/results/ms3/`, `docs/MS3_MODEL_RELIABILITY.md`
 
 ### Contributions through Milestone 4
@@ -289,7 +294,7 @@ Some earlier commits on this branch carry the placeholder author `Your Name <you
 
 - **Ching Chiu** (platform, frontend and integration): DVC setup and pipeline stages, Vertex AI custom job and KFP pipeline, W&B wiring, structured logging and Cloud Monitoring, MS3 evidence and README; MS4 Section B ([PR #16](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/16)): ESLint and Vitest tests, Playwright end-to-end tests, rules-fallback notice, `ci-frontend.yml`, `ci-e2e.yml`, web image build, frontend demo, MS4 PR integration and fresh-clone verification; presentations and study materials.
 - **Liladhar Paudel** (deployment infrastructure, backend and CI): initial Cloud Run deployment infrastructure, `serving.py` and API documentation; MS4 Section A ([PR #15](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/15)): Ruff, backend unit and integration tests, coverage, fresh-clone Docker Compose setup, `ci.yml`, `ci-backend.yml`, `ci-ml.yml`, `ci-build.yml`, initial local CNN integration, live API tests and RAG timeouts/retries/logging; ML helper tests and coverage improvements ([PR #19](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/19)).
-- **Wenwen Yi** (model development, reliability, model promotion and documentation): model development, calibration, 48-to-8 fault mapping, offline OOD study, W&B instrumentation and real sample episodes; MS4 Vertex-trained `fine-leaf-3` model integration and promotion ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), including validation-only temperature refitting without CNN retraining, DVC packaging and serving metadata, artifact provenance and checksum verification, Vertex artifact validation and real-model regression verification, and Cloud Run promotion to revision `converter-iq-api-00003-fah`; MS4 Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)), including `docs/DESIGN.md`, `docs/TESTING.md`, `docs/PROJECT_LINKS.md`, README updates, obsolete notebook cleanup, Decision Tree/Random Forest baseline reruns, retrospective CNN evaluation using saved logits, W&B tracking, model/data verification and model-comparison evidence; review and approval of PR #19; final README CI and presentation-link updates ([PR #25](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/25)).
+- **Wenwen Yi** (model development, reliability, model promotion and documentation): model development, calibration, 48-to-8 fault mapping, offline OOD study, W&B instrumentation and selection of simulated test episodes; MS4 Vertex-trained `fine-leaf-3` model integration and promotion ([PR #18](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/18)), including validation-only temperature refitting without CNN retraining, DVC packaging and serving metadata, artifact provenance and checksum verification, Vertex artifact validation and real-model regression verification, and Cloud Run promotion to revision `converter-iq-api-00003-fah`; MS4 Section C ([PR #17](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/17)), including `docs/DESIGN.md`, `docs/TESTING.md`, `docs/PROJECT_LINKS.md`, README updates, obsolete notebook cleanup, Decision Tree/Random Forest baseline reruns, retrospective CNN evaluation using saved logits, W&B tracking, model/data verification and model-comparison evidence; review and approval of PR #19; final README CI and presentation-link updates ([PR #25](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/25)).
 
 These contributions describe completed MS4 work; they do not imply that the CNN was retrained during MS4 or that every shared component was developed by only one person.
 

@@ -1,15 +1,19 @@
 # ConverterIQ RAG pipeline
 
-Retrieval-augmented explanation layer for ConverterIQ. The classifier in
-`app/model.py` names the fault; this pipeline tells the engineer what that fault
-is, whether the measured features back it up, and what to inspect first, with
-every claim cited to a document in the knowledge base.
+The assistant uses the classifier verdict and passages from our reference
+documents to explain a possible fault. Check the cited passages and waveform
+before acting, even when the classifier reports high confidence.
+
+The [packaged index](../../../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json)
+contains 18 passages from the [fault primer](../../rag_data/input-datasets/sample_fault_primer.txt)
+and three from the [input directory README](../../rag_data/input-datasets/README.md).
+The additional reading suggested in that README is outside the packaged index.
 
 ## Architecture
 
 ```
 rag_data/input-datasets/      --chunk            --embed                --load
- papers, datasheets      ──►  chunker.py   ──►   embedder.py      ──►   vectordb.py
+ reference documents     ──►  chunker.py   ──►   embedder.py      ──►   vectordb.py
  (.pdf .txt .md)              3 strategies       Vertex AI              ChromaDB
                               chunks-*.jsonl     gemini-embedding-001   converter-faults-<method>
                                                  embeddings-*.jsonl
@@ -40,7 +44,7 @@ you call it).
 |---|---|---|
 | `char-split` | 350 chars, 40 overlap | baseline |
 | `recursive-split` | paragraph → sentence → word | default; keeps inspection procedures intact |
-| `semantic-split` | new chunk when sentence cosine to running centroid < 0.80 | papers whose sections mix topics |
+| `semantic-split` | new chunk when sentence cosine to running centroid < 0.80 | documents whose sections mix topics |
 
 **2. Embed** (`embedder.py`) calls Vertex AI `gemini-embedding-001` in batches
 of 100 with `task_type=RETRIEVAL_DOCUMENT` (chunks) or `RETRIEVAL_QUERY`
@@ -75,8 +79,9 @@ cosine distances.
 1. Service-account JSON with the **Vertex AI User** role at
    `secrets/llm-service-account.json` (repo root; git-ignored).
 2. `cp .env.example .env`, set `GCP_PROJECT`.
-3. Add documents to `backend/rag_data/input-datasets/` (10-20 PDFs is plenty;
-   a seed `.txt` is included so the pipeline runs before you have papers).
+3. For a local index, use the supplied reference documents in
+   `backend/rag_data/input-datasets/` or add your own permitted sources.
+   Rebuild the local index after changing the documents.
 
 ## Usage
 

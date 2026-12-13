@@ -182,7 +182,7 @@ Constraints enforced by the current implementation:
 | `episode.source` | string | `file` for this endpoint |
 | `verdict.label` | string | Aggregated episode-level classification |
 | `verdict.healthy` | boolean | Whether the episode-level result is healthy |
-| `verdict.confidence` | number | Mean confidence of cycles selected for the verdict |
+| `verdict.confidence` | number | Mean confidence of cycles selected for the verdict. Review the waveform and input warnings even at high confidence. |
 | `verdict.alternatives` | array | Up to two alternative labels with averaged probabilities |
 | `verdict.first_fault_cycle` | integer or null | Zero-based first cycle classified with the winning fault label; null for healthy verdict |
 | `cycles[].index` | integer | Zero-based cycle position |
@@ -213,7 +213,7 @@ Added after the MS4 TF feedback. For the CNN, each cycle gets an energy score, `
 | Synthetic phase-A dropout cycles above the threshold | 36,391 / 57,639 (63.14%) |
 | Synthetic phase-B dropout cycles above the same threshold | 13,969 / 57,639 (24.24%) |
 | Synthetic phase-C dropout cycles above the same threshold | 44,017 / 57,639 (76.37%) |
-| Real sample episodes in `backend/sample_data/real_candidates` | none flagged |
+| Eight simulated test episodes in `backend/sample_data/real_candidates` | none flagged |
 
 Each synthetic dropout zeros one channel across all 20 time steps of the same test cycles. Sensitivity was lowest for phase B. These are cycle-level detection rates.
 
@@ -308,6 +308,8 @@ Response: `200 OK` (`RagStatus`, illustrative):
 RAG availability is separate from prediction availability: `/api/predict` can operate even when RAG services are unavailable.
 
 ## 5. RAG explanation
+
+The packaged assistant retrieves passages from the [project reference documents](../docs/DESIGN.md#5-rag-data-flow-and-sequence). Check the returned passages against the answer and the waveform.
 
 ### `POST /api/rag/explain`
 

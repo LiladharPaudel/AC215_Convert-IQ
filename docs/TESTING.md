@@ -12,7 +12,7 @@ Required tools: Git, Python 3.11 and [uv](https://docs.astral.sh/uv/); Node.js 2
 | Backend integration | `backend/tests/integration/test_api.py`, `test_observability.py` | pytest / HTTPX; routes and structured logging |
 | Artifact/build validation | `backend/tests/unit/test_vertex_artifacts.py` | pytest; checksums, version consistency and rejection of invalid build inputs; isolated temporary fixtures, no real Docker invocation |
 | Real CNN | `backend/tests/unit/test_serving.py::test_real_cnn_artifact` | pytest + TensorFlow; actual Vertex serving files and inference, not a fake model |
-| Live API | `backend/tests/integration/test_live_api.py` | pytest / HTTPX; actual API/CNN, invalid input and eight labeled real sample episodes |
+| Live API | `backend/tests/integration/test_live_api.py` | pytest / HTTPX; actual API/CNN, invalid input and eight labeled simulated episodes from the held-out test split |
 | ML | `ml/modeling/test_*.py` | pytest; preprocessing, metrics, calibration, mapping, validation, baseline training helpers, CNN training helpers (fake TensorFlow), mocked W&B |
 | Frontend | `frontend/src/**/*.test.{js,jsx}` | Vitest, React Testing Library, jsdom; nine files |
 | Browser system tests | `frontend/e2e/diagnosis.spec.js`, `bad-file.spec.js` | Playwright Chromium; seven user-flow tests |
@@ -162,7 +162,7 @@ Wait until the API is ready. Require `status: ok`, `model_backend: cnn` and a `m
   --junitxml=live-api-tests.xml)
 ```
 
-Require **12 passed, no skips**: health, a 40-cycle sample prediction, malformed input HTTP 422, real CNN backend, and eight real sample episode classifications. The test module explicitly skips if no API answers, so inspect counts, not just the process exit code.
+Require **12 passed, no skips**: health, a 40-cycle sample prediction, malformed input HTTP 422, CNN backend, and classification of eight [simulated test episodes](../README.md#dataset-and-sample-recordings). The test module explicitly skips if no API answers, so inspect counts, not just the process exit code.
 
 ### 5.3 Manual API and UI acceptance checks
 
@@ -186,7 +186,7 @@ curl -fsS -F 'file=@backend/sample_data/real_candidates/episode_ac_grid_short_ci
 | Inspect `ood` on a CNN sample | Check the method, threshold, fraction and warning flag. A null value means the screen was unavailable. |
 | Observe Assistant on fresh credential-free clone | Knowledge-base-unavailable message; CNN prediction still works |
 
-The healthy and short-circuit uploads were manually checked on November 27. Other rows describe acceptance checks to reproduce, not additional newly observed results. Displayed confidence is rounded and is not a guarantee of safety or correctness.
+The healthy and short-circuit uploads were manually checked on November 27. Other rows describe acceptance checks to reproduce, not additional newly observed results. Review the waveform and input warnings even when the displayed confidence is high. A high score can accompany an incorrect prediction.
 
 ## 6. Run tests manually — Browser E2E
 
@@ -225,7 +225,7 @@ curl -fsS "$CLOUD_URL/api/rag/status"
   uv run --locked pytest tests/integration/test_live_api.py -v -rs)
 ```
 
-Compare the backend and version with [serving metadata](../models/cnn/metadata.json). Require 12 live tests with no skips. Check the index and embedding model separately before testing the assistant. This does not by itself verify retrieval or generation. For a real RAG request, use the approved candidate or service URL as `BASE_URL` below:
+Compare the backend and version with [serving metadata](../models/cnn/metadata.json). Require 12 live tests with no skips. Check the index and embedding model separately before testing the assistant. For the packaged index, compare the returned source names with the [two indexed reference documents](DESIGN.md#5-rag-data-flow-and-sequence). This does not by itself verify retrieval or generation. For a real RAG request, use the approved candidate or service URL as `BASE_URL` below:
 
 ```bash
 cd backend

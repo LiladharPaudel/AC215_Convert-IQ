@@ -181,7 +181,7 @@ curl -fsS "$CANDIDATE_URL/api/rag/status"
   uv run --locked pytest tests/integration/test_live_api.py -v)
 ```
 
-Check that the candidate revision's resolved image digest corresponds to the uploaded index's AMD64 manifest. Confirm all 12 live tests pass, compare the eight real sample predictions against the locally validated image, and verify that `/api/rag/explain` returns a nonempty answer and five source passages using a real prediction as input. A healthy index is not sufficient: actual query embedding and generation must both succeed. Check Cloud Logging for successful `gemini_call` events (`embed` and `generate`) associated with the candidate revision and request ID.
+Check that the candidate revision's resolved image digest corresponds to the uploaded index's AMD64 manifest. Confirm all 12 live tests pass, compare predictions for the eight simulated test episodes against the locally validated image, and verify that `/api/rag/explain` returns a nonempty answer and five source passages using a real prediction as input. A healthy index is not sufficient: actual query embedding and generation must both succeed. Check Cloud Logging for successful `gemini_call` events (`embed` and `generate`) associated with the candidate revision and request ID.
 
 After the team approves promotion and confirms no concurrent deployment, set `NEW_REVISION` to the exact tested revision name and run:
 

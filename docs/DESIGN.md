@@ -8,7 +8,7 @@ Section 3 shows the deployed system and release process. Sections 4–6 describe
 
 ConverterIQ supports a power-converter engineer who has a recorded episode of three-phase current and needs to identify the likely operating condition or fault, inspect the waveform, and optionally obtain a source-grounded explanation.
 
-An engineer chooses a sample or uploads a JSON or CSV file, inspects the verdict and confidence, then replays the waveform and cycle timeline. History lasts until the page reloads. The optional assistant answers questions using retrieved sources. Image uploads return HTTP 501.
+An engineer chooses a simulated [Zenodo test sample](../README.md#dataset-and-sample-recordings) or uploads a JSON or CSV file. Even with high confidence, the engineer should review the waveform, cycle timeline and input warnings before acting. History lasts until the page reloads. The optional assistant answers questions using retrieved sources. Image uploads return HTTP 501.
 
 MS5 brings the web and API services to Kubernetes. The design separates three decisions. The parser decides whether a recording is usable. The CNN predicts the operating condition and screens for unfamiliar signals. The release workflow evaluates any proposed replacement before it can reach users.
 
@@ -25,7 +25,7 @@ The following is a **logical wireframe**, derived from `frontend/src/App.jsx`, `
 |                                                                       |
 |  Upload or choose sample episode                                      |
 |  +---------------------------------------------------------------+    |
-|  | Drag/drop JSON or CSV, or select a real sample                 |    |
+|  | Drag/drop JSON or CSV, or select a simulated sample            |    |
 |  | [Choose file]                                  [Analyze]       |    |
 |  +---------------------------------------------------------------+    |
 |  Upload errors / loading state / amber RULES fallback banner                |
@@ -158,7 +158,7 @@ This earlier diagram traces the data split, artifacts and baseline comparisons. 
 ```mermaid
 flowchart TD
     subgraph Offline["Offline: dataset preparation and model development"]
-        Raw["Zenodo raw JSON: id_mea_2.json<br/>timestamp, id_error, mea_value"] --> Prep["Stream records; reconstruct label runs<br/>and experiment blocks"]
+        Raw["Simulated Zenodo data: id_mea_2.json<br/>timestamp, id_error, mea_value"] --> Prep["Stream records; reconstruct label runs<br/>and experiment blocks"]
         Prep --> Split["Stratified block split 70/15/15<br/>healthy-only blocks in train; leakage check"]
         Split --> Filter["Saturation filter after split<br/>reshape 60 values to 20 x 3"]
         Filter --> TrainData["X_train / y_train<br/>training-derived channel_scale.npy"]
@@ -283,6 +283,8 @@ The API returns `in_distribution=false` when the amplitude check fails or the en
 
 ## 5. RAG data flow and sequence
 
+The [packaged index](../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json) contains 21 passages from two project reference documents. The [fault primer](../backend/rag_data/input-datasets/sample_fault_primer.txt) contributes 18 passages and the [input directory README](../backend/rag_data/input-datasets/README.md) contributes three. The README suggests additional sources for future indexing. The assistant can only retrieve passages already in its index.
+
 **Index construction (offline or one-off):** documents -> chunking -> Vertex AI text embeddings -> ChromaDB index. ChromaDB stores vectors and associated text/metadata; it does not generate Gemini embeddings by itself.
 
 **Question-answering (runtime):** user question -> query embedding from the configured embedding model -> similarity search in ChromaDB -> retrieved passages + verdict context -> Gemini generation -> answer and citations.
@@ -403,7 +405,7 @@ The local Compose API talks to a separate ChromaDB service. The Cloud Run API im
 
 The validation NLL decreased from 0.398681 to 0.398666. The new T is closer to 1 and improves test NLL/ECE relative to applying the old model's T, but **does not improve test NLL/ECE relative to the uncalibrated Vertex model**. It is retained as the validation-fitted calibration, not as evidence of a general calibration improvement. The grouped eight categories are not separately calibrated.
 
-During MS4, the 12 live regression cases passed separately in local Compose, the local Cloud Run image, the zero-traffic cloud candidate and production. Eight real episodes matched on labels, cycle labels, fault IDs and returned episode confidence (maximum difference 0.0). This is a finite-sample check. The new real CNN test also loaded the actual serving files, and eight artifact-validation tests passed. Earlier PR #17 and #18 revisions passed all 16 checks including E2E. PR #19 reports 50 ML tests and 68.73% modeling coverage. Verify the latest PR revisions and the final integrated CI separately.
+During MS4, the 12 live regression cases passed separately in local Compose, the local Cloud Run image, the zero-traffic cloud candidate and production. Eight simulated test episodes matched on labels, cycle labels, fault IDs and returned episode confidence (maximum difference 0.0). This is a finite-sample check. The new real CNN test also loaded the actual serving files, and eight artifact-validation tests passed. Earlier PR #17 and #18 revisions passed all 16 checks including E2E. PR #19 reports 50 ML tests and 68.73% modeling coverage. Verify the latest PR revisions and the final integrated CI separately.
 
 Evidence: [model metadata](../models/cnn/metadata.json), [model provenance](../ml/results/ms4/vertex-fine-leaf-3/model_provenance.json), [calibration comparison](../ml/results/ms4/vertex-fine-leaf-3/temperature_comparison.json), [RAG provenance](../ml/results/ms4/vertex-fine-leaf-3/rag_provenance.json), [deployment verification](../ml/results/ms4/vertex-fine-leaf-3/deployment_verification.json), [testing verification](../ml/results/ms4/vertex-fine-leaf-3/testing_verification.json). The [Cloud Run guide](../mlops/README_DEPLOY.md) covers the backup service.
 
