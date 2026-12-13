@@ -78,7 +78,7 @@ def build_fixture(tmp_path, monkeypatch):
     serving = tmp_path / "models/cnn"
     shutil.copytree(SERVING, serving)
 
-    package = tmp_path / "ml/artifacts/vertex-fine-leaf-3"
+    package = tmp_path / POINTER.with_suffix("")  # the DVC-tracked folder named by the pointer, not a fixed MS4 name
     package.mkdir(parents=True)
 
     for name in FILES:
