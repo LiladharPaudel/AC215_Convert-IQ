@@ -1,0 +1,9 @@
+{
+  "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
+  "provisional": true,
+  "files": {
+    "final_cnn_k5_alpha040.keras": {
+      "md5": "40ba3cb5896549a5a9bb00688cb55be9"
+    }
+  }
+}
