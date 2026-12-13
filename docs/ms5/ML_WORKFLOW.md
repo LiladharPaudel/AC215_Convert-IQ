@@ -41,3 +41,10 @@ Live against itself must print `pass`.
 ## GCP setup (done once by the project owner)
 
 Service account `github-actions@omega-scope-507518-s3.iam.gserviceaccount.com` with `aiplatform.user`, `artifactregistry.writer`, `container.developer`, `storage.objectAdmin`, `logging.viewer`, and `serviceAccountUser` on the compute service account the pipeline runs as. Workload Identity pool `github`, provider `github-oidc`, attribute condition `assertion.repository == 'LiladharPaudel/AC215_Convert-IQ'`. Repository variables `GCP_WIF_PROVIDER` and `GCP_SA_EMAIL` (resource names, not secrets). `gcp-auth-check.yml` proves the login.
+
+## Dry run and operational notes (added Dec 13)
+
+- `candidate = live` (manual input) skips training and sends `models/cnn/` through gate and promote; it is how the promotion path was proven without changing the live app (run 49054744418, PR #55 closed unmerged).
+- A promotion PR is opened with the workflow's own token, and GitHub does not start workflows for such PRs. A reviewer closes and reopens it (or pushes an empty commit) to run CI before deciding. This is deliberate: no long-lived token is stored in the repo.
+- Rejections are the normal outcome for a retrain on unchanged data and settings: the 70-epoch run tied the live model on macro-F1 but regressed ECE and eight rare-class recalls and was held back (run 48943793914).
+- `[skip retrain]` in a merge title prevents a Vertex run when the change to training code is not meant to retrain.
