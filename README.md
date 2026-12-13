@@ -223,7 +223,7 @@ Run these commands from the repository root with Python 3.11, uv, Node.js 24/npm
 # Backend lint and lightweight tests (no running API required)
 (cd backend && uv sync --locked && uv run --locked ruff check . && \
   uv run --locked pytest --cov=app --cov-report=term-missing \
-  --cov-report=xml --cov-fail-under=50 -rs)
+  --cov-report=xml --cov-fail-under=70 -rs)
 
 # ML helper tests (no real TensorFlow training)
 (cd ml && uv run --no-project --python 3.11 \

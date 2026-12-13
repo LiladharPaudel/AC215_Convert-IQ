@@ -49,7 +49,7 @@ cd backend
 uv sync --locked
 uv run --locked ruff check .
 uv run --locked pytest --cov=app --cov-report=term-missing \
-  --cov-report=xml --cov-fail-under=50 -rs \
+  --cov-report=xml --cov-fail-under=70 -rs \
   --junitxml=backend-tests.xml
 cd ..
 ```
@@ -85,7 +85,7 @@ In the same `backend/` directory, reproduce the final local coverage run:
 KERAS_BACKEND=tensorflow uv run --locked --managed-python --python 3.11 \
   --with 'tensorflow==2.21.0' --with 'keras==3.15.1' \
   pytest --cov=app --cov-report=term-missing --cov-report=xml \
-  --cov-fail-under=50 -rs --tb=short --junitxml=backend-final-tests.xml
+  --cov-fail-under=70 -rs --tb=short --junitxml=backend-final-tests.xml
 cd ..
 ```
 
@@ -307,7 +307,7 @@ gh run download 47217281649 -n backend-coverage -n ml-coverage -n frontend-cover
 find "$REPORT_DIR" -type f
 ```
 
-**Interpretation and gates:** pytest-cov measures executed statements within the selected Python source scope; missed statements reduce coverage. Vitest/V8 reports statements, branches, functions and lines separately. A skipped test has not executed its assertions; a passing test does not imply all code paths were exercised. Backend uses `--cov-fail-under=50` in its workflow; ML uses `fail_under = 50` in [ml/pyproject.toml](../ml/pyproject.toml); frontend uses `thresholds` in [frontend/vite.config.js](../frontend/vite.config.js). Each threshold is intended to fail the corresponding test command when unmet. The frontend CI uses `tee` to capture output, so propagation of a failing test command through that pipeline depends on shell pipeline failure handling; verify this when changing the workflow. Coverage is neither classification accuracy nor evidence that full CNN training was tested. The 50% API/backend minimum is the course requirement; the project additionally configures ML and frontend minimums.
+**Interpretation and gates:** pytest-cov measures executed statements within the selected Python source scope; missed statements reduce coverage. Vitest/V8 reports statements, branches, functions and lines separately. A skipped test has not executed its assertions; a passing test does not imply all code paths were exercised. Backend uses `--cov-fail-under=70` in its workflow; ML uses `fail_under = 50` in [ml/pyproject.toml](../ml/pyproject.toml); frontend uses `thresholds` in [frontend/vite.config.js](../frontend/vite.config.js). Each threshold is intended to fail the corresponding test command when unmet. The frontend CI uses `tee` to capture output, so propagation of a failing test command through that pipeline depends on shell pipeline failure handling; verify this when changing the workflow. Coverage is neither classification accuracy nor evidence that full CNN training was tested. The 70% API/backend minimum is the Milestone 5 requirement; the project additionally configures ML and frontend minimums.
 
 ### 8.2 Linting configuration and CI execution
 
