@@ -1,0 +1,27 @@
+{
+  "method": "energy",
+  "score": "-T * logsumexp(logits / T); larger = more unusual",
+  "temperature": 1.0121312921238237,
+  "percentile": 95.0,
+  "threshold": -10.154226,
+  "episode_min_fraction": 0.5,
+  "model_version": "cnn-k5-a040-T1.01-40ba3cb5",
+  "model_md5": "40ba3cb5896549a5a9bb00688cb55be9",
+  "fit_data": {
+    "file": "X_val.npy",
+    "md5": "43e9765787ecb86a3c88a34ae11ea763",
+    "n_cycles": 58227
+  },
+  "check": {
+    "data": {
+      "file": "X_test.npy",
+      "md5": "c39fc009f90ed00af501b9ef0df0cea9",
+      "n_cycles": 57639
+    },
+    "val_flag_rate": 0.05,
+    "test_flag_rate": 0.0499,
+    "phase_a_dropout_flag_rate": 0.6314,
+    "auroc_test_vs_phase_a_dropout": 0.7487
+  },
+  "note": "Threshold fit on in-distribution validation cycles only. Phase-A dropout is a synthetic stress test, not real unknown faults. A screening hint, not a safety alarm."
+}
