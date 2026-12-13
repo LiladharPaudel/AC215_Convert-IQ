@@ -274,7 +274,7 @@ flowchart TD
     D --> DW[Web image]
 ```
 
-Under [PR #58](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/58), the [CI workflow](../.github/workflows/ci.yml) selects the backend on every pull request, including documentation-only changes. Ruff and pytest must pass with at least 70% coverage of `backend/app` before the live API job starts the Compose stack. Confirm that all 12 live tests ran without skips.
+The [CI workflow](../.github/workflows/ci.yml) runs backend and live API tests on every pull request, including documentation-only changes. The [backend workflow](../.github/workflows/ci-backend.yml) runs Ruff and pytest first. If both pass and coverage of `backend/app` reaches 70%, the live API job starts the Docker Compose stack. Confirm that all 12 live tests passed without skips.
 
 On pushes, backend selection still depends on changes to backend inputs or workflows. ML, frontend, browser tests and image builds keep their own path filters. Browser tests wait for the frontend job and can also run when a backend-only change skips that job. For a full test run without deployment, dispatch CI manually with `deploy` unchecked.
 

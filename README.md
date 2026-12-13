@@ -6,7 +6,7 @@
 
 Convert-IQ · AC215 / CSCI E-115 · Fall 2026 · Milestone 5 · Ching Chiu, Wenwen Yi and Liladhar Paudel
 
-[Open ConverterIQ](http://35.255.157.87) · [API reference](backend/API.md) · [System design](docs/DESIGN.md) · [Tests](docs/TESTING.md) · [Evidence](docs/PROJECT_LINKS.md)
+[Open ConverterIQ](http://35.255.157.87) · [API reference](backend/API.md) · [System design](docs/DESIGN.md) · [Folder overview](docs/DESIGN.md#7-code-organization-and-ownership) · [Tests](docs/TESTING.md) · [Evidence](docs/PROJECT_LINKS.md)
 
 ConverterIQ helps an engineer investigate a recorded three-phase current waveform. Upload a JSON or CSV recording to see the likely fault category, replay the signal cycle by cycle and inspect confidence and alternative predictions. The optional assistant uses the diagnosis to retrieve supporting passages and explain the result.
 
@@ -71,11 +71,16 @@ message saying what was found.
 
 ## How to interpret a diagnosis
 
-The 1D CNN processes each grid cycle as 20 time steps across three phases. It predicts 48 original codes, including healthy operation. The application sums probabilities into eight categories for display. Temperature scaling was evaluated on the 48 codes. Calibration of the eight displayed categories has not been independently established.
+The 1D CNN processes each grid cycle as 20 time steps across three phases. It predicts 48 original codes, including healthy operation. The application sums probabilities into eight categories for display.
 
-- **Unfamiliar input.** The energy check flags an episode when more than half its cycles exceed the fitted threshold. A warning leaves the prediction intact. A missing or incompatible threshold produces `ood: null`.
-- **Invalid input.** The API rejects an entirely zero recording with HTTP 422 before inference. The image-upload endpoint is unimplemented and returns HTTP 501.
-- **Limits.** In [synthetic tests](ml/ms5/ood_stress_results.csv), the check flagged 24.24% of phase-B dropout cycles, compared with 63.14% for A and 76.37% for C. A recording can pass the screen and still contain a problem. Use the output to guide investigation.
+The out-of-distribution (OOD) check flags an episode when more than half its cycles exceed the fitted energy threshold. A warning leaves the prediction intact. If the threshold is missing or incompatible, the API returns `ood: null`. It rejects entirely zero recordings before inference with HTTP 422.
+
+## Known issues and limitations
+
+- **Confidence.** The team evaluated temperature scaling on the 48 original codes. Calibration of the eight displayed categories remains unverified.
+- **Missed warnings.** In [synthetic tests](ml/ms5/ood_stress_results.csv), the OOD check flagged 24.24% of phase-B dropout cycles, compared with 63.14% for A and 76.37% for C. A recording can pass this check and still contain a fault.
+- **Uploads and history.** Use JSON or CSV. The image endpoint returns HTTP 501. Reloading the page clears the diagnosis history.
+- **Availability.** The demo normally runs one replica per service. A restart can briefly interrupt access.
 
 ## Deployment and monitoring
 
@@ -95,9 +100,9 @@ A passing candidate receives a refitted OOD threshold. With promotion enabled, t
 
 ## Tests and evidence
 
-The [testing guide](docs/TESTING.md) covers local unit and integration tests, browser tests, CI artifacts and gaps in coverage. The MS5 requirement is at least 70% line coverage for the API and backend. See the [evidence index](docs/PROJECT_LINKS.md) for the measured results and the scope of each run.
+CI runs backend and live API tests on every pull request, including documentation-only changes. The live suite starts after lint and backend tests pass with at least **70% coverage** of `backend/app`. Confirm that all 12 live API tests pass without skips. The ML modeling and frontend coverage thresholds remain at 50%.
 
-For each pull request, check the backend test result and confirm that all 12 live API tests passed. [PR #58](https://github.com/LiladharPaudel/AC215_Convert-IQ/pull/58) defines this check for documentation changes too. ML modeling and frontend coverage thresholds remain at 50%.
+See the [testing guide](docs/TESTING.md) for local and browser tests, CI artifacts and coverage gaps. The [evidence index](docs/PROJECT_LINKS.md) lists the measured results and scope of each run.
 
 ### Run the tests
 
