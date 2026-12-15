@@ -6,7 +6,7 @@
 
 Convert-IQ · AC215 / CSCI E-115 · Fall 2026 · Milestone 5 · Ching Chiu, Wenwen Yi and Liladhar Paudel
 
-[Open ConverterIQ](http://35.255.157.87) · [API reference](backend/API.md) · [System design](docs/DESIGN.md) · [Folder overview](docs/DESIGN.md#7-code-organization-and-ownership) · [Tests](docs/TESTING.md) · [Evidence](docs/PROJECT_LINKS.md)
+[Open ConverterIQ](http://35.255.157.87) · [API reference](backend/API.md) · [System design](docs/DESIGN.md) · [Folder overview](docs/DESIGN.md#7-code-organization-and-ownership) · [Tests](docs/TESTING.md) · [Evidence](docs/PROJECT_LINKS.md) · [Final presentation](docs/ConverterIQ_Milestone_5_Presentation.pdf)
 
 ConverterIQ helps an engineer investigate a recorded three-phase current waveform. Upload a JSON or CSV recording to see the likely fault category, replay the signal cycle by cycle and inspect confidence and alternative predictions. The optional assistant retrieves passages from our [reference documents](docs/DESIGN.md#5-rag-data-flow-and-sequence) to explain the result.
 
